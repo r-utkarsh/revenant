@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "revenant-bytes": {
+      "command": "npx",
+      "args": ["--no-install", "tsx", "tools/revenant-bytes-mcp/src/index.ts"],
+      "autoApprove": ["hexdump", "find_bytes", "read_struct", "file_stats"]
+    }
+  }
+}

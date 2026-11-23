@@ -1,0 +1,11 @@
+# vendor.lock
+# Record SHA-256 of every vendored WASM and self-hosted JS file here.
+# Format: <sha256>  <path relative to public/>
+#
+# Add an entry when vendoring Ruffle, libopenmpt WASM, or any other
+# binary asset that is not installed via npm.
+#
+# Example:
+#   e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  ruffle/ruffle.js
+#
+# (no vendored assets yet)

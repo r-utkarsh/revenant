@@ -1,0 +1,11 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "handler-tests-on-save",
+      "trigger": "PostFileSave",
+      "matcher": "src/handlers/",
+      "action": { "type": "command", "command": "npm run test:handlers" }
+    }
+  ]
+}

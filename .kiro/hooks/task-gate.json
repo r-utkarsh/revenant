@@ -1,0 +1,10 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "green-before-task",
+      "trigger": "PreTaskExecution",
+      "action": { "type": "command", "command": "npm run typecheck && npm test" }
+    }
+  ]
+}

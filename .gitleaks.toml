@@ -1,0 +1,10 @@
+[extend]
+# Use gitleaks default ruleset as the base
+useDefault = true
+
+[allowlist]
+description = "Known safe patterns"
+# .env.example contains only placeholders, never real secrets
+paths = [".env.example"]
+# vendor.lock contains only SHA-256 hashes, not secrets
+regexTarget = "line"
