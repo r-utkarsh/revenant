@@ -10,6 +10,11 @@ const AUTO_SELECT_THRESHOLD = 0.85;
 const AUTO_SELECT_RUNNER_UP_MAX = 0.5;
 const UNIDENTIFIED_THRESHOLD = 0.5;
 
+/** Code-unit comparison — locale-independent and stable in every runtime. */
+function compareText(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 export function identify(probe: FileProbe): IdentifyResult {
   const handlers = getAllHandlers();
   const raw: (SniffResult & { handlerId: string })[] = [];
@@ -21,8 +26,14 @@ export function identify(probe: FileProbe): IdentifyResult {
     }
   }
 
-  // Sort descending by confidence
-  const candidates = raw.sort((a, b) => b.confidence - a.confidence);
+  // Confidence descending; ties broken by handlerId then formatId so the
+  // ranking is deterministic across engines and insertion orders.
+  const candidates = raw.sort(
+    (a, b) =>
+      b.confidence - a.confidence ||
+      compareText(a.handlerId, b.handlerId) ||
+      compareText(a.formatId, b.formatId),
+  );
 
   let autoSelected: string | null = null;
   if (candidates.length > 0) {

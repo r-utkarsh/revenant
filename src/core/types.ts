@@ -76,3 +76,19 @@ export interface PreservationReport {
   facts: Record<string, string | number>;
   exports: { label: string; mime: string; sha256: string }[];
 }
+
+/** Input to buildReport: everything needed for a report, metadata only. */
+export interface ReportInput {
+  filename: string;
+  size: number;
+  sha256: string;
+  formatId: string;
+  confidence: number;
+  evidence: string[];
+  handlerId: string;
+  libraries: { name: string; version: string }[];
+  fidelity: Fidelity;
+  losses: string[];
+  facts: Record<string, string | number>;
+  exports: { label: string; mime: string; sha256: string }[];
+}
