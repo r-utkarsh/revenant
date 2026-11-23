@@ -36,11 +36,12 @@ file carries terminal control — corroboration for the extension-based confiden
 
 ## Module map
 
-- `src/handlers/ansi/sniff.ts` — `sniff(probe: FileProbe): SniffResult[]` (sync, never throws).
-- `src/handlers/ansi/decode.ts` — decode → cell grid + fidelity/losses (Task 2).
-- `src/handlers/ansi/View.tsx` — canvas renderer (Task 3).
-- `src/handlers/ansi/exporters.ts` — PNG / TXT / SAUCE JSON (Task 3).
-- `src/handlers/ansi/index.ts` — registers the handler via `core/registry`.
+- `src/handlers/ansi/sniff.ts` — `sniff(probe: FileProbe): SniffResult[]` (Task 1, done).
+- `src/handlers/ansi/decode.ts` — decode → cell grid + fidelity/losses (Task 2, done).
+- `src/handlers/ansi/canon.ts` — canonical cell-grid JSON + SHA-256 digest (Task 3, done).
+- `src/handlers/ansi/View.tsx` — canvas renderer (Task 3, done; iCE + CRT toggles, baud-rate playback deferred to UI work package).
+- `src/handlers/ansi/exporters.ts` — PNG / Unicode TXT / SAUCE JSON (Task 3, done).
+- `src/handlers/ansi/index.ts` — registers the handler via `core/registry` (Task 4, pending).
 
 ## Handler contract compliance
 

@@ -27,11 +27,13 @@ Tick a task only when `npm run typecheck`, `npm run lint` and `npm test` pass.
     first (module missing → `parseSauce` not exported → grid dims off → OOB → CP437 glyph);
     fixed via implementation only, no test edits to make logic pass.
 
-- [ ] **T3 — ansi View + exporters + golden**
+- [x] **T3 — ansi View + exporters + golden**
   - Canvas renderer from cell grid; iCE + CRT toggles; baud-rate playback (UI later).
   - Exports: PNG, Unicode TXT, SAUCE JSON.
   - Golden test: SHA-256 of the canonical cell-grid JSON.
-  - **Test:** `src/handlers/ansi/golden.test.ts`.
+  - **Tests:** `src/handlers/ansi/golden.test.ts` (cell-grid JSON SHA-256) and
+    `src/handlers/ansi/exporters.test.ts` (TXT / SAUCE JSON / PNG). View has no unit test
+    (canvas needs a real 2D context; painting logic isolated in `paintGrid`).
 
 - [ ] **T4 — close handler-ansi**
   - Register handler; fixtures in `MANIFEST.json` + README row + KIRO_LOG entry; tick all

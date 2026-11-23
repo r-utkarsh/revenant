@@ -41,6 +41,19 @@ WHEN the ansi handler decodes, THE SYSTEM SHALL strip the EOF marker and the
 SAUCE record, parse the ECMA-48 subset into a cell-grid payload, and return
 `fidelity` plus `losses`.
 
+## REQ-AN-5 — Embalm (EARS: WHEN)
+
+WHEN the identified art is ready for preservation, THE SYSTEM SHALL export the
+decoded cell grid through the handler exporters: PNG (well-formed PNG sized to the
+grid), Unicode TXT (plain text, no escape sequences, no SAUCE garbage) and SAUCE JSON
+(SAUCE record identity fields plus the canonical grid).
+
+**Acceptance criteria**
+- PNG bytes start with the PNG signature and contain IHDR/IDAT/IEND with the grid size.
+- Unicode TXT lines equal the cell rows; no ESC bytes leak into the text.
+- SAUCE JSON parses and carries the canonical grid with the same SHA-256 as the golden digest.
+- Exports are deterministic and leak no user ids or scripts.
+
 ## Verification map (this spec)
 
 | REQ-AN | Status | Evidence |
@@ -48,4 +61,5 @@ SAUCE record, parse the ECMA-48 subset into a cell-grid payload, and return
 | REQ-AN-1 | ✅ done (Task 1) | `src/handlers/ansi/sniff.ts` — SAUCE00 at `size − 128` + structure → 0.9; `src/handlers/ansi/sniff.test.ts` |
 | REQ-AN-2 | ✅ done (Task 1) | `src/handlers/ansi/sniff.ts` — no SAUCE + CSI density + known ext → 0.6; `src/handlers/ansi/sniff.test.ts` |
 | REQ-AN-3 | ✅ done (Task 1) | `src/handlers/ansi/sniff.test.ts` — empty / 1-byte / non-ANSI / plain-text negatives |
-| REQ-AN-4 | pending (Task 2) | `src/handlers/ansi/decode.test.ts` |
+| REQ-AN-4 | ✅ done (Task 2) | `src/handlers/ansi/decode.ts` — EOF/SAUCE strip + ECMA-48 subset → cell grid; `src/handlers/ansi/decode.test.ts` |
+| REQ-AN-5 | ✅ done (Task 3) | `src/handlers/ansi/exporters.ts` + `src/handlers/ansi/golden.test.ts` (cell-grid JSON SHA-256) |
