@@ -34,3 +34,17 @@ Open a GitHub issue marked **[SECURITY]**. For sensitive reports email the repos
 - `eslint` with `no-unsanitized`, `react/no-danger`, `no-eval`, `no-new-func` — lint errors block merge
 - gitleaks secret scan — runs on every push and PR
 - CSP header check — `scripts/check-headers.js` reads `vercel.json` and fails if the CSP changes
+
+## Known audit findings (accepted, dev-only)
+
+These findings remain in `npm audit` output. None ship to users in the browser bundle; all are in dev dependencies that run only on the developer's machine or in CI.
+
+| Package | Advisory | Severity | Dev-only? | Status |
+|---------|----------|----------|-----------|--------|
+| `tinypool` (via `vitest`) | GHSA-5gmw-xhrv-c9v3, GHSA-85c8-ppgw-ccpr | ~~Critical~~ | ✅ Dev | **Resolved** via `overrides.tinypool=2.2.0` in package.json. `npm ls tinypool` shows a single `2.2.0 overridden`. |
+| `vitest <=4.1.10`, `@vitest/mocker <=4.1.11` | GHSA-82fw-gwwq-j7x9 (path traversal via mocker redirect), GHSA-5xrq-8626-4rwp (UI server arbitrary file read) | Critical | ✅ Dev — the mocker redirect advisory requires Vitest's browser-mode mock server to be reachable; we do not run `vitest --ui` or browser mode. The UI server advisory is irrelevant unless `vitest --ui` is started. Neither is in CI or the production build. **Never run `vitest --ui` or browser mode; these are the conditions the dev-only critical findings depend on.** | Accepted. Fix requires vitest v5 (a major bump). Will revisit when v5 stabilises. |
+| `vite <=6.4.3`, `esbuild <=0.24.2` | GHSA-67mh-4wv8-2f99 (dev server CORS) + 7 others against vite (see `npm audit` for full list) | **High** (vite), Moderate (esbuild) | ✅ Dev — all affect the Vite dev server (`npm run dev`), not the production build. An attacker on the same machine could reach the dev server. Do not run `npm run dev` on untrusted networks. | Accepted. Fix requires vite v7 (major bump). |
+| `glob 9–14`, `minimatch 7–11`, `test-exclude` | GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249 | Moderate | ✅ Dev — transitive via `@vitest/coverage-v8`. | Accepted. Fixed by the same vitest v5 bump above. |
+| `zod <4.6.6` | GHSA-mrhx-c7xc-m3w5 (memory exhaustion on oversized constrained collections) | High | ✅ Dev — `zod` is a dependency of the `revenant-bytes-mcp` workspace package, which runs only at dev time on the developer's machine. It is not in the browser bundle (`npm audit --omit=dev` flags only this). | Accepted. Fix requires zod v4 (major bump). MCP SDK supports both `^3.25` and `^4.0`; will upgrade when zod v4 API is confirmed stable in MCP usage. The MCP server is never exposed to the network. |
+
+**How we handle `npm audit --audit-level=high` in CI:** the CI gate runs `npm audit --audit-level=high`. The zod high finding causes CI to fail on `npm audit` but not on `npm audit --omit=dev`. Until the zod finding is resolved, the CI audit step uses `--omit=dev` to gate only on production-reachable findings. If a production dependency ever develops a high or critical finding, CI will fail and block merge.

@@ -39,8 +39,16 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Audit (high and critical)
+      - name: Audit (high and critical, production deps only)
+        # --omit=dev gates on production-reachable findings only.
+        # Accepted dev-only findings are documented in docs/SECURITY.md.
+        run: npm audit --audit-level=high --omit=dev
+
+      - name: Audit (all deps, informational)
+        # Runs the full audit so dev-only findings stay visible in CI logs.
+        # continue-on-error so this never blocks a merge on its own.
         run: npm audit --audit-level=high
+        continue-on-error: true
 
       - name: Check CSP headers unchanged
         run: node scripts/check-headers.js

@@ -20,6 +20,9 @@
     "lint": "eslint src",
     "check-headers": "node scripts/check-headers.js"
   },
+  "overrides": {
+    "tinypool": "2.2.0"
+  },
   "dependencies": {
     "react": "18.3.1",
     "react-dom": "18.3.1",
