@@ -27,6 +27,8 @@ interface SaneSauce {
   fileSize: number;
   dataType: number;
   fileType: number;
+  tInfo1: number;
+  tInfo2: number;
 }
 
 function ascii(slice: Uint8Array): string {
@@ -37,8 +39,22 @@ function ascii(slice: Uint8Array): string {
   return out;
 }
 
+function magicEquals(bytes: Uint8Array, offset: number, magic: string): boolean {
+  const codes = [...magic].map((c) => c.charCodeAt(0));
+  for (let i = 0; i < codes.length; i += 1) {
+    if ((bytes[offset + i] ?? 0) !== codes[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function u32le(slice: Uint8Array): number {
   return (slice[0] ?? 0) | ((slice[1] ?? 0) << 8) | ((slice[2] ?? 0) << 16) | ((slice[3] ?? 0) << 24);
+}
+
+function u16le(slice: Uint8Array): number {
+  return (slice[0] ?? 0) | ((slice[1] ?? 0) << 8);
 }
 
 /** Absolute byte offset -> probe slice, honouring head/tail overlap semantics. */
@@ -59,7 +75,7 @@ function bytesAt(probe: FileProbe, start: number, length: number): Uint8Array | 
  * Validates the SAUCE record at size - 128. Returns the fields when the magic and
  * structure are sane, otherwise null.
  */
-function parseSauce(probe: FileProbe): SaneSauce | null {
+export function parseSauce(probe: FileProbe): SaneSauce | null {
   const start = probe.size - SAUCE_RECORD_LENGTH;
   if (start < 0) {
     return null;
@@ -92,7 +108,9 @@ function parseSauce(probe: FileProbe): SaneSauce | null {
   if (!sane) {
     return null;
   }
-  return { title, author, group, date, fileSize, dataType, fileType };
+  const tInfo1 = u16le(record.subarray(96, 98));
+  const tInfo2 = u16le(record.subarray(98, 100));
+  return { title, author, group, date, fileSize, dataType, fileType, tInfo1, tInfo2 };
 }
 
 function extensionOf(name: string): string | null {
@@ -160,4 +178,20 @@ export function sniff(probe: FileProbe): SniffResult[] {
   }
 
   return [];
+}
+
+/**
+ * True when the probe carries a SAUCE00 record anchored at size - 128.
+ * Does not check structure (see parseSauce for the full validity rules).
+ */
+export function hasAnsiSauce(probe: FileProbe): boolean {
+  const start = probe.size - SAUCE_RECORD_LENGTH;
+  if (start < 0) {
+    return false;
+  }
+  const record = bytesAt(probe, start, SAUCE_MAGIC.length);
+  if (!record) {
+    return false;
+  }
+  return magicEquals(record, 0, SAUCE_MAGIC);
 }

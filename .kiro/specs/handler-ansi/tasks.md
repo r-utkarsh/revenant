@@ -18,11 +18,14 @@ Tick a task only when `npm run typecheck`, `npm run lint` and `npm test` pass.
     fixture positive (0.6), negatives (empty / 1 byte / non-ANSI / plain text). Green at
     `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` (127 tests total).
 
-- [ ] **T2 — ansi decode** (REQ-AN-4)
+- [x] **T2 — ansi decode** (REQ-AN-4)
   - Strip EOF marker (`0x1A`) + SAUCE record; parse ECMA-48 subset → cell grid payload.
   - Return `Decoded` with `fidelity` and `losses`; never swallow errors; throw
     `RevenantError`.
-  - **Test:** `src/handlers/ansi/decode.test.ts` — clean fixture, corrupt file, abort.
+  - **Test:** `src/handlers/ansi/decode.test.ts` — clean fixture, corrupt file, abort. Green at
+    `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` (132 tests total). TDD red
+    first (module missing → `parseSauce` not exported → grid dims off → OOB → CP437 glyph);
+    fixed via implementation only, no test edits to make logic pass.
 
 - [ ] **T3 — ansi View + exporters + golden**
   - Canvas renderer from cell grid; iCE + CRT toggles; baud-rate playback (UI later).
