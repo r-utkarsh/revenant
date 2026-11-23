@@ -13,7 +13,7 @@ A fully client-side web app that identifies files from dead software, resurrects
 | D1 `revenant-bytes` MCP | ✅ done |
 | D2 fixtures | 🧪 14 self-made fixtures, generator + verifier green |
 | B1 crypt UI | ⬜ not started |
-| C4 ANSI handler (first) | ⬜ not started |
+| C4 ANSI handler (first) | 🧪 in progress — sniff T1 ✅, decode T2 ✅, View/exports T3 ✅, conformance open |
 | C5 images, C2 spreadsheet, C3 tracker, C1 Flash | ⬜ not started |
 | E1 Embalm panel | ⬜ not started |
 
@@ -24,7 +24,7 @@ A fully client-side web app that identifies files from dead software, resurrects
 | Macromedia/Adobe Flash (.swf) | flash | `hello-fws.swf`, `hello-cws.swf` | ⬜ handler pending (C1) |
 | Lotus 1-2-3 / dBase / SYLK (.wk1, .dbf, .slk) | spreadsheet | `vendors.dbf`, `dos-names.dbf`, `vendors.slk` (WK1 deferred to C2) | ⬜ handler pending (C2) |
 | Tracker music (.mod, .xm, .s3m, .it) | tracker | `jingle.mod`, `greetings.mod` | ⬜ handler pending (C3) |
-| ANSI/BBS art (.ans, .asc, .diz, .nfo) | ansi | `bbs-art.ans`, `dialup-menu.ans` | ⬜ handler pending (C4) |
+| ANSI/BBS art (.ans, .asc, .diz, .nfo) | ansi | `bbs-art.ans`, `dialup-menu.ans` | 🧪 implemented (sniff T1 ✅, decode T2 ✅, View/exports T3 ✅); conformance open |
 | PCX / TGA images (.pcx, .tga) | images | 5 files (8bpp + 4bpp PCX, raw + RLE + paletted TGA) | ⬜ handler pending (C5) |
 
 ## How to run

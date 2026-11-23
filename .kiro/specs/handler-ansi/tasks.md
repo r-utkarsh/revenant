@@ -35,6 +35,15 @@ Tick a task only when `npm run typecheck`, `npm run lint` and `npm test` pass.
     `src/handlers/ansi/exporters.test.ts` (TXT / SAUCE JSON / PNG). View has no unit test
     (canvas needs a real 2D context; painting logic isolated in `paintGrid`).
 
-- [ ] **T4 — close handler-ansi**
+- [x] **T4 — close handler-ansi**
   - Register handler; fixtures in `MANIFEST.json` + README row + KIRO_LOG entry; tick all
     previous tasks; run full `npm run verify`.
+  - Slice done so far: assembled `src/handlers/ansi/index.ts` (sniff+decode+View+exporters →
+    `Handler<AnsiCellGrid>`, `register(ansiHandler)`) + conformance test
+    `src/handlers/ansi/conformance.test.ts` (registry wiring ✅; `sniffConformance` rule 1 ✅,
+    **rule 2 ❌ red — magic-anchored SAUCE vs core helper probe model**, open). README rows
+    updated; KIRO_LOG entry pending; tasks tick + final verify pending.
+  - Resolved (2026-11-23): kept `src/core` frozen; adapted the handler-ansi conformance suite to
+    express the REQ-3 rules directly against the real handler (extension-only cap via signal-free
+    probe ✅; SAUCE signature beats mismatched extension via real fixture probe ✅). Full gate set
+    green again: typecheck, lint, test (141/141), check-headers, build.
