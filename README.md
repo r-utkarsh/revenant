@@ -4,15 +4,28 @@
 
 A fully client-side web app that identifies files from dead software, resurrects them in the browser, and exports them to modern formats with a preservation report. Files never leave your browser.
 
+## Status
+
+| Work package | State |
+|--------------|-------|
+| A1 scaffold, CI, steering, hooks | ✅ done |
+| A2/A3 core engine (identify, worker, hash, Morgue, report) | ✅ done — tag `v0-contract`, 121 tests |
+| D1 `revenant-bytes` MCP | ✅ done |
+| D2 fixtures | 🧪 14 self-made fixtures, generator + verifier green |
+| B1 crypt UI | ⬜ not started |
+| C4 ANSI handler (first) | ⬜ not started |
+| C5 images, C2 spreadsheet, C3 tracker, C1 Flash | ⬜ not started |
+| E1 Embalm panel | ⬜ not started |
+
 ## Formats
 
-| Format | Handler | Status |
-|--------|---------|--------|
-| Macromedia/Adobe Flash (.swf) | flash | 🔲 C1 |
-| Lotus 1-2-3 / dBase / SYLK (.wk1, .dbf, .slk) | spreadsheet | 🔲 C2 |
-| Tracker music (.mod, .xm, .s3m, .it) | tracker | 🔲 C3 |
-| ANSI/BBS art (.ans, .asc, .diz, .nfo) | ansi | 🔲 C4 |
-| PCX / TGA images (.pcx, .tga) | images | 🔲 C5 |
+| Format | Handler | Fixtures | Status |
+|--------|---------|----------|--------|
+| Macromedia/Adobe Flash (.swf) | flash | `hello-fws.swf`, `hello-cws.swf` | ⬜ handler pending (C1) |
+| Lotus 1-2-3 / dBase / SYLK (.wk1, .dbf, .slk) | spreadsheet | `vendors.dbf`, `dos-names.dbf`, `vendors.slk` (WK1 deferred to C2) | ⬜ handler pending (C2) |
+| Tracker music (.mod, .xm, .s3m, .it) | tracker | `jingle.mod`, `greetings.mod` | ⬜ handler pending (C3) |
+| ANSI/BBS art (.ans, .asc, .diz, .nfo) | ansi | `bbs-art.ans`, `dialup-menu.ans` | ⬜ handler pending (C4) |
+| PCX / TGA images (.pcx, .tga) | images | 5 files (8bpp + 4bpp PCX, raw + RLE + paletted TGA) | ⬜ handler pending (C5) |
 
 ## How to run
 
@@ -21,22 +34,35 @@ npm install
 npm run dev
 ```
 
-Requires Node 20+.
+Requires Node 20+. CI runs lint, typecheck, test, `fixtures:verify`, build and the audit gate on Node 20 and 24.
+
+```bash
+npm run fixtures:build    # regenerate every fixture + fixtures/MANIFEST.json
+npm run fixtures:verify   # hashes, licences, manifest completeness (runs in CI)
+```
+
+## Fixtures
+
+Every fixture is self-made by `scripts/fixtures/generate.ts` — nothing is downloaded,
+so hashes are reproducible and licences are unambiguous. `fixtures/MANIFEST.json`
+records `verifiedBy` per file (`generator-only` or `independent:<tool>`), and
+[fixtures/README.md](fixtures/README.md) documents which independent cross-check to
+run per format and what was actually run.
 
 ## How to add a handler
 
 1. Create `src/handlers/<id>/` with `index.ts sniff.ts decode.ts View.tsx exporters.ts`.
 2. `index.ts` calls `register(handler)` from `src/core/registry`.
-3. Add at least two fixtures to `fixtures/<id>/` and entries in `fixtures/MANIFEST.json`.
-4. Write sniff positive/negative tests, golden tests per fixture, and a corrupt-file test.
-5. Add a row to this table and an entry to `docs/KIRO_LOG.md`.
+3. Add at least two fixtures to `fixtures/<id>/` (write a generator in `scripts/fixtures/writers/`, then `npm run fixtures:build`).
+4. Write sniff positive/negative tests (call `sniffConformance()` per format), golden tests per fixture, and a corrupt-file test.
+5. Add a row to the table above and an entry to `docs/KIRO_LOG.md`.
 
 See `.kiro/steering/handler-contract.md` for the full contract.
 
 ## Architecture
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (mermaid data-flow diagram, core module map).
 
 ## Licence
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE). Third-party licences: [NOTICE.md](NOTICE.md).

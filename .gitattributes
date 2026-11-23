@@ -1,0 +1,8 @@
+# Binary fixtures — never apply line-ending conversion, never diff as text.
+# Adding a fixture of a new type means adding its extension here.
+*.pcx binary
+*.tga binary
+*.swf binary
+*.mod binary
+*.ans binary
+*.dbf binary

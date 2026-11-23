@@ -4,6 +4,10 @@ Source: blueprint §10.2 (10 EARS requirements), §6 (contracts), §7 (identific
 §18.8 amendment (network exception). These requirements are binding; do not change them
 without a contract amendment.
 
+**Status 2026-11-23:** every gap listed below was closed in tasks T1–T9 and the work is
+tagged `v0-contract`. The "Draft gap" lines are kept as the record of the original
+analysis; the verification matrix at the end reflects the final state.
+
 ---
 
 ## REQ-1 — Probe on drop (EARS: WHEN)
@@ -197,17 +201,32 @@ user-initiated POST to the same-origin `/api/note` endpoint.
 
 ---
 
-## Verification matrix
+## Verification matrix (final state, tag v0-contract)
 
-| REQ | Current draft status | Drives task |
-|-----|---------------------|-------------|
-| REQ-1 | ✅ probe.ts done; ❌ sanitised name + full tail pending | Task 3 |
-| REQ-2 | ✅ identify.ts done | — |
-| REQ-3 | ✅ enforced by handler contract; ❌ conformance helper missing | Task 4b |
-| REQ-4 | ✅ identify.ts done | — |
-| REQ-5 | ✅ empty-list + sorting done; ❌ tie-breaking by handlerId missing | Task 4a |
-| REQ-6 | ❌ worker stubs | Task 5 |
-| REQ-7 | ❌ worker stubs | Task 5 |
-| REQ-8 | ✅ hash.ts done; ❌ wiring | Task 5 |
-| REQ-9 | ❌ store placeholder | Task 8 |
-| REQ-10 | ✅ no violations today | — |
+| REQ | Status | Evidence |
+|-----|--------|----------|
+| REQ-1 | ✅ done | `probe.ts` (sanitised name via `sanitise.ts`, tail = last `min(4096, size)` bytes, 64 MB cap) — `probe.test.ts` |
+| REQ-2 | ✅ done | `identify.ts` calls `sniff()` on every handler and sorts by confidence — `identify.test.ts` |
+| REQ-3 | ✅ done | `sniff-conformance.ts` enforces both rules; `sniff-conformance.test.ts` covers the compliant and failing stubs. Handlers must call it per format. |
+| REQ-4 | ✅ done | `identify.ts` auto-select at 0.85 / 0.5 — `identify.test.ts` boundary cases |
+| REQ-5 | ✅ done | empty-list rule + confidence-descending sort + `handlerId`/`formatId` tie-break — `identify.test.ts` (incl. empty, 1 byte, seeded random, PNG renamed `.pcx`) |
+| REQ-6 | ✅ done | `decode-runner.ts` + `decode.worker.ts` + `worker-client.ts` (20 s watchdog, 1 s abort grace) — `decode-runner.test.ts`, `worker-client.test.ts` |
+| REQ-7 | ✅ done | only `RevenantError` reaches the UI; unknown throws become `CORRUPT`/`Internal error` — `decode-runner.test.ts`, `worker-messages.test.ts` |
+| REQ-8 | ✅ done | `hash.ts` (subarray-safe) computed in the worker before `handler.decode()` — `hash.test.ts`, `decode-runner.test.ts` |
+| REQ-9 | ✅ done | `morgue.ts` allowlist validator + `morgue-idb.ts`; metadata only — `morgue.test.ts` |
+| REQ-10 | ✅ done | no runtime network calls; CSP `connect-src 'self'` in `vercel.json`, checked by `scripts/check-headers.js`. The `/api/note` proxy remains stretch work. |
+
+Tests: **121 passing** across 11 files (`npx vitest run`), with `typecheck`, `lint`
+and `build` green.
+
+## Post-freeze amendment (recorded, not a contract change)
+
+`src/core/types.ts` and the registry are unchanged. Two **new** core modules are
+approved for the `needsMainThread` handlers (Flash, tracker):
+
+- `src/core/decode-main.ts` — `decodeOnMainThread(req)`, the same
+  signature/error handling as `decodeInWorker`, without a worker.
+- `src/core/read-file.ts` — reads the full file bytes for a decode after the
+  probe, enforcing the 64 MB cap.
+
+See `design.md` §12 for the rationale and the task list.

@@ -16,6 +16,7 @@ Revenant parses user-supplied binary files entirely in the browser. Every byte f
 | postMessage / workers | Spoofed messages | origin + source + zod schema checked on every message |
 | Morgue (IndexedDB) | Sensitive filenames persisted | Metadata only; zod-validated on read; Clear button |
 | Dev-time agent / MCP | Prompt injection via fixture bytes | `revenant-bytes` is read-only, confined to `fixtures/` with `realpathSync` + symlink rejection; hook commands are static strings |
+| Fixtures | Untrusted bytes read by agents and by the app | Self-made only: generated deterministically by `scripts/fixtures/generate.ts`, never downloaded. `fixtures:verify` (CI) re-hashes every file and requires a `verifiedBy` entry, so an unlicensed or altered sample cannot enter the repo unnoticed |
 | Hosting | Missing headers, clickjacking, MIME sniffing | Headers in `vercel.json`; CI check verifies they haven't changed |
 
 ## Known limits

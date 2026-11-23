@@ -440,3 +440,69 @@ DecodeResult { decoded, sha256 }
 - Embalm panel / per-export SHA-256 (export-report spec)
 - `/api/note` proxy (stretch)
 - Forensic / hex view (stretch)
+
+## 12. Post-freeze amendment: main-thread decode (approved 2026-11-23)
+
+**Why.** §6 says handlers that need the DOM or `AudioContext` (Flash/Ruffle,
+tracker/libopenmpt) set `needsMainThread`. The core as frozen only offers
+`decodeInWorker`, which always posts to a worker. Shipping those handlers
+without a main-thread path would force the app to fake it, so the contract gets
+one *additive* module pair. `src/core/types.ts`, `registry.ts` and the worker
+protocol are **unchanged** — this is an extension, not a change.
+
+**New modules**
+
+```ts
+// src/core/read-file.ts
+export async function readFileBytes(file: File): Promise<Uint8Array>;
+//  - throws RevenantError('TOO_LARGE') above the 64 MB cap (same constant as probe.ts)
+//  - reads the whole file once, after the probe has already run
+
+// src/core/decode-main.ts
+export interface MainThreadDecodeRequest {
+  handlerId: string;
+  bytes: Uint8Array;
+  filename: string;
+  onProgress(fraction: number, note?: string): void;
+  signal: AbortSignal;
+}
+export async function decodeOnMainThread(req: MainThreadDecodeRequest): Promise<DecodeResult>;
+```
+
+**Guarantees (must match `worker-client.ts`)**
+
+- One decode at a time; a second concurrent call rejects with
+  `RevenantError('CORRUPT', 'Worker is busy — only one decode at a time')`.
+- SHA-256 is computed on the full bytes **before** `handler.decode()` runs, and
+  is returned with the decoded payload (`DecodeResult { decoded, sha256 }`).
+- Only `RevenantError` escapes. Unknown throws become
+  `RevenantError('CORRUPT', 'Internal error')`.
+- `ctx.filename` is sanitised; `ctx.signal` is honoured by the handler.
+- No worker, no `postMessage`, no transfer list — the caller already holds the
+  bytes, which is why the 64 MB cap and the caps in the security contract still
+  apply.
+- `decode.worker.ts` / `decode-runner.ts` are untouched; this module reuses
+  `validateDecoded` so a malformed handler result is rejected identically.
+
+**Why not route these through the worker anyway.** Ruffle needs a DOM element and
+tracker playback needs a user-gesture `AudioContext`; both are main-thread APIs.
+Hiding that behind a worker round-trip would add latency and break autoplay rules
+for no benefit.
+
+**Tests required**
+
+- `decode-main.test.ts`: success, missing handler, concurrent call, caller abort,
+  thrown `RevenantError`, thrown non-Error, invalid decoded output, hash-before-
+  decode ordering, sanitised filename.
+- `read-file.test.ts`: happy path, empty file, 64 MB + 1 rejection, abort ignored
+  (reads are short-lived).
+
+**Tasks.** Implemented inside the `handler-flash` and `handler-tracker` specs as
+a shared prerequisite (C1/C3), not as a separate work package.
+
+- Ruffle / Flash sandbox (handler-flash spec)
+- SheetJS / tracker / ANSI / image handlers
+- Full Autopsy, ToeTag, Reanimate UI components (ui-crypt spec)
+- Embalm panel / per-export SHA-256 (export-report spec)
+- `/api/note` proxy (stretch)
+- Forensic / hex view (stretch)

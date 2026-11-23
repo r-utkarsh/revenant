@@ -118,7 +118,8 @@ describe('downloadReportJson', () => {
     });
     appendChildSpy = vi.spyOn(document.body, 'appendChild');
     removeChildSpy = vi.spyOn(document.body, 'removeChild');
-    clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click');
+    // Mock the click so jsdom does not attempt navigation ("Not implemented: navigation").
+    clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
   });
 
   afterEach(() => {
