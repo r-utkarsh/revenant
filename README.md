@@ -17,16 +17,17 @@ A fully client-side web app that identifies files from dead software, resurrects
 | C4 ANSI handler (first) | ✅ done — sniff/decode/View/exports/golden/conformance, 141→152 tests green |
 | C2 spreadsheet handler | ✅ done — SLK + DBF sniff/decode, table View, CSV export, golden `e6c99c35…`; WK1 deferred (C2b) |
 | C5 images handler | ✅ done — PCX/TGA sniff/decode (RLE, palettes, TGA origin), canvas View with zoom, PNG export, five golden RGBA digests, conformance green |
-| C3 tracker, C1 Flash | ⬜ not started |
-| E1 Embalm panel | ⬜ not started |
+| C3 tracker handler | ✅ done — MOD sniff/decode (M.K.), offline WAV render, metadata JSON + WAV export, sample-name scroller View, golden digests, conformance green |
+| C1 flash handler | ✅ done — SWF sniff/decode (FWS/CWS/ZWS header facts, CWS inflate), Ruffle View with graceful fallback, original SWF + embed export, golden facts, conformance green |
+| E1 Embalm panel | ✅ Embalm section in viewer: per-handler export buttons + preservation report (JSON) download with export SHA-256s |
 
 ## Formats
 
 | Format | Handler | Fixtures | Status |
 |--------|---------|----------|--------|
-| Macromedia/Adobe Flash (.swf) | flash | `hello-fws.swf`, `hello-cws.swf` | ⬜ handler pending (C1) |
+| Macromedia/Adobe Flash (.swf) | flash | `hello-fws.swf`, `hello-cws.swf` | ✅ implemented — sniff/decode (header facts, CWS inflate)/Ruffle View with fallback/original SWF + embed export, golden facts, conformance green |
 | Lotus 1-2-3 / dBase / SYLK (.wk1, .dbf, .slk) | spreadsheet | `vendors.dbf`, `dos-names.dbf`, `vendors.slk` (WK1 deferred to C2b) | ✅ implemented — sniff/decode (SLK + DBF)/table View/CSV, conformance green |
-| Tracker music (.mod, .xm, .s3m, .it) | tracker | `jingle.mod`, `greetings.mod` | ⬜ handler pending (C3) |
+| Tracker music (.mod, .xm, .s3m, .it) | tracker | `jingle.mod`, `greetings.mod` (XM/S3M/IT deferred) | ✅ implemented — MOD sniff/decode, offline WAV render, sample-name scroller + play/pause View, WAV + metadata JSON export, golden, conformance green |
 | ANSI/BBS art (.ans, .asc, .diz, .nfo) | ansi | `bbs-art.ans`, `dialup-menu.ans` | ✅ implemented — sniff/decode/View/exports/golden/conformance green |
 | PCX / TGA images (.pcx, .tga) | images | 5 files (8bpp + 4bpp PCX, raw + RLE + paletted TGA) | ✅ implemented — sniff/decode (RLE, palettes, TGA origin)/canvas View with zoom/PNG export/golden digests, conformance green |
 

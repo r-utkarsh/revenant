@@ -131,4 +131,22 @@ describe('ViewerStage', () => {
 
     expect(container.textContent).toContain('UNSUPPORTED');
   });
+
+  it('shows Embalm export buttons and a preservation report action when decoded', async () => {
+    await render(
+      <ViewerStage
+        filename="vendors.slk"
+        chosen={{ handlerId: 'spreadsheet', formatId: 'slk', confidence: 0.8, evidence: [] }}
+        decoded={await decodedVendors()}
+        progress={1}
+        error={null}
+        sha256="abc"
+        sizeBytes={123}
+      />,
+    );
+
+    expect(container.textContent).toContain('Embalm');
+    expect(container.textContent).toContain('CSV');
+    expect(container.textContent).toContain('Preservation report (JSON)');
+  });
 });

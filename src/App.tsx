@@ -177,6 +177,8 @@ export default function App({ decode = decodeInWorker }: AppProps = {}): React.R
           note={note}
           error={decodeError}
           onBack={handleBackToAutopsy}
+          sha256={intake?.sha256}
+          sizeBytes={intake?.sizeBytes}
         />
       )}
     </ViewerLayout>
