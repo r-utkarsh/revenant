@@ -12,7 +12,7 @@ A fully client-side web app that identifies files from dead software, resurrects
 | A2/A3 core engine (identify, worker, hash, Morgue, report) | ✅ done — tag `v0-contract`, 121 tests |
 | D1 `revenant-bytes` MCP | ✅ done |
 | D2 fixtures | 🧪 14 self-made fixtures, generator + verifier green |
-| B1 crypt UI | ⬜ not started |
+| B1 crypt UI | 🧪 in progress — DropZone shell ✅ (copy + file input + drag), Autopsy shell ✅ (toe tag + confidence + Resurrect); full flow pending |
 | C4 ANSI handler (first) | 🧪 in progress — sniff T1 ✅, decode T2 ✅, View/exports T3 ✅, conformance open |
 | C5 images, C2 spreadsheet, C3 tracker, C1 Flash | ⬜ not started |
 | E1 Embalm panel | ⬜ not started |
