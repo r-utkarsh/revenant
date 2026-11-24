@@ -20,6 +20,7 @@ export interface AutopsyProps {
   formatId?: string;
   confidence?: number;
   evidence?: string[];
+  onResurrect?: () => void;
 }
 
 function shortSha(sha256: string | undefined): string {
@@ -45,6 +46,7 @@ export function Autopsy({
   formatId = 'unknown',
   confidence = 0,
   evidence = [],
+  onResurrect,
 }: AutopsyProps): React.ReactElement {
   const short = shortSha(sha256);
   const pct = Math.max(0, Math.min(100, Math.round((confidence || 0) * 100)));
@@ -83,6 +85,7 @@ export function Autopsy({
       <div className="flex gap-3">
         <button
           type="button"
+          onClick={() => onResurrect?.()}
           className="rounded-none border border-phosphor px-6 py-3 font-mono text-sm text-phosphor focus-visible:outline focus-visible:outline-2 focus-visible:outline-phosphor"
         >
           Resurrect

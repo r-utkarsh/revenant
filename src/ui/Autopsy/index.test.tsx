@@ -49,4 +49,36 @@ describe('Autopsy', () => {
     expect(container.textContent).toContain('Resurrect');
     expect(container.textContent).toContain('abcdefab'); // short sha prefix
   });
+
+  it('invokes onResurrect when the Resurrect button is clicked', async () => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    let resurrected = false;
+    await act(async () => {
+      root = createRoot(container);
+      root.render(
+        <Autopsy
+          filename="bbs-art.ans"
+          sizeBytes={1234}
+          sha256="abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcde"
+          formatId="ansi"
+          confidence={0.9}
+          evidence={['SAUCE magic', 'title: bbs-art']}
+          onResurrect={() => {
+            resurrected = true;
+          }}
+        />,
+      );
+    });
+
+    const resurrect = Array.from(container.querySelectorAll('button')).find(
+      (b) => b.textContent === 'Resurrect',
+    );
+    expect(resurrect).not.toBeNull();
+    await act(async () => {
+      resurrect?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+
+    expect(resurrected).toBe(true);
+  });
 });

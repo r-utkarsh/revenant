@@ -68,4 +68,37 @@ describe('App', () => {
     expect(container.querySelector('[aria-label="Drop a dead file"]')).not.toBeNull();
     expect(container.textContent).not.toContain('Resurrect');
   });
+
+  it('chooses a file in DropZone, renders Autopsy, then Reanimate on Resurrect', async () => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    await act(async () => {
+      root = createRoot(container);
+      root.render(<App />);
+    });
+
+    await clickThroughOnboarding();
+
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    expect(input).not.toBeNull();
+    const file = new File([''], 'bbs-art.ans');
+    Object.defineProperty(input, 'files', { value: [file] });
+    await act(async () => {
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+    expect(container.textContent).toContain('bbs-art.ans');
+    expect(container.textContent).toContain('Resurrect');
+
+    const resurrect = Array.from(container.querySelectorAll('button')).find(
+      (b) => b.textContent === 'Resurrect',
+    );
+    expect(resurrect).not.toBeNull();
+    await act(async () => {
+      resurrect?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+
+    expect(container.textContent).toContain('DECEASED');
+    expect(container.textContent).toContain('Skip sequence');
+  });
 });
