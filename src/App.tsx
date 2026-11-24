@@ -11,6 +11,7 @@
  */
 
 import React, { useState } from 'react';
+import { ViewerLayout } from './ui/ViewerLayout/index.tsx';
 import { DropZone } from './ui/DropZone/index.tsx';
 import { Autopsy } from './ui/Autopsy/index.tsx';
 
@@ -26,21 +27,19 @@ export default function App(): React.ReactElement {
   };
 
   return (
-    <main className="min-h-screen bg-bg text-bone">
-      <div className="flex min-h-screen w-full flex-col items-center justify-center gap-8 px-6">
-        {stage === 'drop' ? (
-          <DropZone onFiles={handleFiles} />
-        ) : (
-          <Autopsy
-            filename={filename}
-            sizeBytes={0}
-            sha256=""
-            formatId="unknown"
-            confidence={0}
-            evidence={[]}
-          />
-        )}
-      </div>
-    </main>
+    <ViewerLayout>
+      {stage === 'drop' ? (
+        <DropZone onFiles={handleFiles} />
+      ) : (
+        <Autopsy
+          filename={filename}
+          sizeBytes={0}
+          sha256=""
+          formatId="unknown"
+          confidence={0}
+          evidence={[]}
+        />
+      )}
+    </ViewerLayout>
   );
 }
