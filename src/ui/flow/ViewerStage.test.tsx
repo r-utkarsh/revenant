@@ -149,4 +149,22 @@ describe('ViewerStage', () => {
     expect(container.textContent).toContain('CSV');
     expect(container.textContent).toContain('Preservation report (JSON)');
   });
+
+  it('offers a way back from a successful decode', async () => {
+    let wentBack = false;
+    await render(
+      <ViewerStage
+        filename="vendors.slk"
+        chosen={{ handlerId: 'spreadsheet', formatId: 'slk', confidence: 0.8, evidence: [] }}
+        decoded={await decodedVendors()}
+        progress={1}
+        error={null}
+        onBack={() => { wentBack = true; }}
+      />,
+    );
+    const back = Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Exhume another');
+    expect(back).not.toBeNull();
+    await act(async () => { back?.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+    expect(wentBack).toBe(true);
+  });
 });

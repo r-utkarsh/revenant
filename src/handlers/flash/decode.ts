@@ -42,6 +42,7 @@ async function inflateZlib(data: Uint8Array, expected: number): Promise<Uint8Arr
   // Prefer node:zlib in Node/test env; fall back to DecompressionStream in browsers.
   try {
     const nodeZlib = ['node', 'zlib'].join(':');
+    // eslint-disable-next-line no-unsanitized/method -- constant 'node:zlib', joined to hide from Vite static resolve
     const zlib = await import(/* @vite-ignore */ nodeZlib);
     const out = zlib.inflateSync(data);
     return out.length > expected ? out.subarray(0, expected) : new Uint8Array(out);

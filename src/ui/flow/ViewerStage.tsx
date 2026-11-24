@@ -197,10 +197,21 @@ export function ViewerStage({
       aria-label="Revenant viewer"
       className="flex w-full max-w-4xl flex-col gap-6 rounded-none border border-grave bg-surface p-6"
     >
-      <header className="flex flex-col gap-1">
-        <p className="font-mono text-sm text-grave">{filename}</p>
-        <h2 className="font-display text-2xl text-bone">{format.name}</h2>
-        <p className="font-mono text-sm text-grave">{format.software}</p>
+      <header className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex flex-col gap-1">
+          <p className="font-mono text-sm text-grave">{filename}</p>
+          <h2 className="font-display text-2xl text-bone">{format.name}</h2>
+          <p className="font-mono text-sm text-grave">{format.software}</p>
+        </div>
+        {onBack ? (
+          <button
+            type="button"
+            onClick={onBack}
+            className="self-start rounded-none border border-grave px-4 py-2 font-mono text-xs text-bone hover:border-bone focus-visible:outline focus-visible:outline-2 focus-visible:outline-phosphor"
+          >
+            Exhume another
+          </button>
+        ) : null}
       </header>
 
       <View decoded={decoded} format={format} />

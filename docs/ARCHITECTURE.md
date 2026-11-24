@@ -32,7 +32,7 @@ flowchart LR
 - **Static SPA, no backend:** judges need no keys or logins, files stay private, deploy is free and reliable.
 - **Handlers describe themselves** via `sniff()` + format metadata; adding a format means adding one folder, and handlers auto-register through `import.meta.glob`.
 - **Two-stage decode/view:** decode is pure, testable and worker-safe; `View` is React.
-- **Main-thread exceptions:** Ruffle (needs the DOM) and tracker audio (`AudioContext`) set `needsMainThread` and use `decodeOnMainThread` from `src/core/decode-main.ts`.
+- **Main-thread concerns:** Flash playback uses Ruffle in the DOM View (self-hosted at `/ruffle/`, graceful fallback); tracker playback uses Web Audio in the View. All current decodes run in the worker behind the validated message bridge.
 - **Metadata-only persistence:** the Morgue stores names, hashes and formats, never file bytes.
 - **No runtime network:** fonts, WASM and Ruffle are self-hosted; CSP keeps `connect-src 'self'`.
 
@@ -53,7 +53,6 @@ flowchart LR
 | `hash.ts` | `sha256Hex` via `crypto.subtle`. |
 | `morgue.ts` / `morgue-idb.ts` | Metadata-only store, allowlist validator, IndexedDB adapter. |
 | `report.ts` | `buildReport` + `downloadReportJson`. |
-| `decode-main.ts` / `read-file.ts` | Approved post-freeze amendment for `needsMainThread` handlers. |
 
 ## Dev-time tooling
 
