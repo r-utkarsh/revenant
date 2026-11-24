@@ -8,7 +8,7 @@
 // Cancel: main posts { type: 'abort' }
 
 // Import handlers for their side-effect (register()). Currently all stubs.
-import './handlers/index.ts';
+import '../handlers/index.ts';
 import { DecodeRunner } from './decode-runner.ts';
 import { sha256Hex } from './hash.ts';
 import { getHandler } from './registry.ts';

@@ -81,4 +81,55 @@ describe('Autopsy', () => {
 
     expect(resurrected).toBe(true);
   });
+
+  it('lists format candidates, marks the selected one and reports picks', async () => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    const picks: string[] = [];
+    await act(async () => {
+      root = createRoot(container);
+      root.render(
+        <Autopsy
+          filename="mystery.bin"
+          formatId="ansi"
+          confidence={0.9}
+          candidates={[
+            { handlerId: 'ansi', formatId: 'ansi', confidence: 0.9, evidence: [] },
+            { handlerId: 'spreadsheet', formatId: 'slk', confidence: 0.6, evidence: [] },
+          ]}
+          selectedFormatId="ansi"
+          onSelectCandidate={(candidate) => picks.push(candidate.formatId)}
+        />,
+      );
+    });
+
+    expect(container.textContent).toContain('Format candidates');
+    const ansi = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('ansi'),
+    );
+    const slk = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('slk'),
+    );
+    expect(ansi?.getAttribute('aria-pressed')).toBe('true');
+    expect(slk?.getAttribute('aria-pressed')).toBe('false');
+
+    await act(async () => {
+      slk?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(picks).toEqual(['slk']);
+  });
+
+  it('disables Resurrect when no format is selected', async () => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    await act(async () => {
+      root = createRoot(container);
+      root.render(<Autopsy filename="notes.txt" formatId="unknown" canResurrect={false} />);
+    });
+
+    const resurrect = Array.from(container.querySelectorAll('button')).find(
+      (b) => b.textContent === 'Resurrect',
+    ) as HTMLButtonElement;
+    expect(resurrect.disabled).toBe(true);
+  });
 });

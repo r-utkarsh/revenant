@@ -1,7 +1,7 @@
 /**
  * @file        src/ui/Autopsy/index.tsx
  * @purpose     Crypt shell Autopsy: toe tag with filename, size, short SHA-256, format, confidence
- *              meter, evidence list, primary Resurrect action and secondary choose-another-format.
+ *              meter, evidence list, format-candidate selector and the primary Resurrect action.
  * @layer       ui (design tokens from CSS vars; no core imports)
  * @keyFunctions
  *   - Autopsy(props?: AutopsyProps): ReactElement
@@ -13,6 +13,13 @@
 
 import React from 'react';
 
+export interface AutopsyCandidate {
+  handlerId: string;
+  formatId: string;
+  confidence: number;
+  evidence: string[];
+}
+
 export interface AutopsyProps {
   filename?: string;
   sizeBytes?: number;
@@ -20,7 +27,11 @@ export interface AutopsyProps {
   formatId?: string;
   confidence?: number;
   evidence?: string[];
+  candidates?: AutopsyCandidate[];
+  selectedFormatId?: string;
+  onSelectCandidate?: (candidate: AutopsyCandidate) => void;
   onResurrect?: () => void;
+  canResurrect?: boolean;
 }
 
 function shortSha(sha256: string | undefined): string {
@@ -46,7 +57,11 @@ export function Autopsy({
   formatId = 'unknown',
   confidence = 0,
   evidence = [],
+  candidates = [],
+  selectedFormatId,
+  onSelectCandidate,
   onResurrect,
+  canResurrect = true,
 }: AutopsyProps): React.ReactElement {
   const short = shortSha(sha256);
   const pct = Math.max(0, Math.min(100, Math.round((confidence || 0) * 100)));
@@ -82,19 +97,40 @@ export function Autopsy({
         </ul>
       </div>
 
+      {candidates.length > 0 ? (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="font-mono text-sm text-bone">Format candidates</legend>
+          <div className="flex flex-wrap gap-2">
+            {candidates.map((candidate) => {
+              const selected = candidate.formatId === selectedFormatId;
+              return (
+                <button
+                  key={`${candidate.handlerId}:${candidate.formatId}`}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => onSelectCandidate?.(candidate)}
+                  className={
+                    selected
+                      ? 'rounded-none border border-phosphor px-4 py-2 font-mono text-sm text-phosphor'
+                      : 'rounded-none border border-grave px-4 py-2 font-mono text-sm text-bone focus-visible:outline focus-visible:outline-2 focus-visible:outline-phosphor'
+                  }
+                >
+                  {candidate.formatId} {Math.round(candidate.confidence * 100)}%
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      ) : null}
+
       <div className="flex gap-3">
         <button
           type="button"
           onClick={() => onResurrect?.()}
-          className="rounded-none border border-phosphor px-6 py-3 font-mono text-sm text-phosphor focus-visible:outline focus-visible:outline-2 focus-visible:outline-phosphor"
+          disabled={!canResurrect}
+          className="rounded-none border border-phosphor px-6 py-3 font-mono text-sm text-phosphor focus-visible:outline focus-visible:outline-2 focus-visible:outline-phosphor disabled:cursor-not-allowed disabled:border-grave disabled:text-grave"
         >
           Resurrect
-        </button>
-        <button
-          type="button"
-          className="rounded-none border border-grave px-6 py-3 font-mono text-sm text-bone focus-visible:outline focus-visible:outline-2 focus-visible:outline-phosphor"
-        >
-          Choose another format
         </button>
       </div>
     </section>
