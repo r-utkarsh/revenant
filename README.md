@@ -16,7 +16,8 @@ A fully client-side web app that identifies files from dead software, resurrects
 | B3 flow wiring | ✅ intake (probe/sha/identify, 64 MB cap), candidate pick per §7 preselect rule, worker decode with progress/abort/error + back, viewer renders handler View (ANSI, spreadsheet); worker import path bug fixed |
 | C4 ANSI handler (first) | ✅ done — sniff/decode/View/exports/golden/conformance, 141→152 tests green |
 | C2 spreadsheet handler | ✅ done — SLK + DBF sniff/decode, table View, CSV export, golden `e6c99c35…`; WK1 deferred (C2b) |
-| C5 images, C3 tracker, C1 Flash | ⬜ not started |
+| C5 images handler | ✅ done — PCX/TGA sniff/decode (RLE, palettes, TGA origin), canvas View with zoom, PNG export, five golden RGBA digests, conformance green |
+| C3 tracker, C1 Flash | ⬜ not started |
 | E1 Embalm panel | ⬜ not started |
 
 ## Formats
@@ -27,7 +28,7 @@ A fully client-side web app that identifies files from dead software, resurrects
 | Lotus 1-2-3 / dBase / SYLK (.wk1, .dbf, .slk) | spreadsheet | `vendors.dbf`, `dos-names.dbf`, `vendors.slk` (WK1 deferred to C2b) | ✅ implemented — sniff/decode (SLK + DBF)/table View/CSV, conformance green |
 | Tracker music (.mod, .xm, .s3m, .it) | tracker | `jingle.mod`, `greetings.mod` | ⬜ handler pending (C3) |
 | ANSI/BBS art (.ans, .asc, .diz, .nfo) | ansi | `bbs-art.ans`, `dialup-menu.ans` | ✅ implemented — sniff/decode/View/exports/golden/conformance green |
-| PCX / TGA images (.pcx, .tga) | images | 5 files (8bpp + 4bpp PCX, raw + RLE + paletted TGA) | ⬜ handler pending (C5) |
+| PCX / TGA images (.pcx, .tga) | images | 5 files (8bpp + 4bpp PCX, raw + RLE + paletted TGA) | ✅ implemented — sniff/decode (RLE, palettes, TGA origin)/canvas View with zoom/PNG export/golden digests, conformance green |
 
 ## How to run
 
