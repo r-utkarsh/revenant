@@ -1,8 +1,8 @@
 /**
  * @file        src/App.test.tsx
- * @purpose     Tests for the App shell: renders the DropZone stage and not the Autopsy before a file is chosen.
+ * @purpose     Tests for the App shell: Onboarding beats first, then DropZone before a file is chosen, then Autopsy.
  * @covers      src/App.tsx
- * @spec        blueprint §12 (B1 design system and shell), .kiro/steering/design-system.md
+ * @spec        blueprint §12 (B1 design system and shell, B2 reanimation/gallery/onboarding), .kiro/steering/design-system.md
  */
 
 import { describe, it, expect, afterEach } from 'vitest';
@@ -28,6 +28,33 @@ describe('App', () => {
     root = null;
   });
 
+  const clickThroughOnboarding = async (): Promise<void> => {
+    for (let i = 0; i < 3; i += 1) {
+      const buttons = container.querySelectorAll('button');
+      const primary = buttons[buttons.length - 1] as HTMLButtonElement;
+      await act(async () => {
+        primary.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      });
+    }
+  };
+
+  it('starts on the Onboarding beats and completes into the DropZone', async () => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    await act(async () => {
+      root = createRoot(container);
+      root.render(<App />);
+    });
+
+    expect(container.textContent).toContain('The bits survived');
+    expect(container.textContent).not.toContain('Resurrect');
+
+    await clickThroughOnboarding();
+
+    expect(container.textContent).toContain('Drop the deceased here');
+    expect(container.textContent).not.toContain('The bits survived');
+  });
+
   it('renders the DropZone stage and not the Autopsy before a file is chosen', async () => {
     container = document.createElement('div');
     document.body.appendChild(container);
@@ -35,6 +62,8 @@ describe('App', () => {
       root = createRoot(container);
       root.render(<App />);
     });
+
+    await clickThroughOnboarding();
 
     expect(container.querySelector('[aria-label="Drop a dead file"]')).not.toBeNull();
     expect(container.textContent).not.toContain('Resurrect');
