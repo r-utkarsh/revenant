@@ -82,13 +82,17 @@ describe('ImageView', () => {
     });
 
     const buttons = Array.from(container.querySelectorAll('button'));
-    expect(buttons.map((b) => b.textContent)).toEqual(['1×', '2×', '4×']);
-    expect(buttons[0]?.getAttribute('aria-pressed')).toBe('true');
+    expect(buttons.map((b) => b.textContent)).toEqual(['1×', '2×', '8×', 'Fit']);
+    expect(buttons[3]?.getAttribute('aria-pressed')).toBe('true');
 
     await act(async () => {
       buttons[2]?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
     expect(buttons[2]?.getAttribute('aria-pressed')).toBe('true');
-    expect(buttons[0]?.getAttribute('aria-pressed')).toBe('false');
+    expect(buttons[3]?.getAttribute('aria-pressed')).toBe('false');
+    // 8× of a 4 px wide image is 32 px, with sharp pixels.
+    expect(container.querySelector('canvas')?.style.width).toBe('32px');
+    // Colours are counted from the decoded pixels: this image has exactly one.
+    expect(container.textContent).toContain('Colours used · 1');
   });
 });

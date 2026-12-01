@@ -14,6 +14,7 @@ import type { DecodeContext } from '../../core/types.ts';
 
 const FWS = readFileSync(resolve(process.cwd(), 'fixtures/flash/hello-fws.swf'));
 const CWS = readFileSync(resolve(process.cwd(), 'fixtures/flash/hello-cws.swf'));
+const CORRUPT_CWS = readFileSync(resolve(process.cwd(), 'fixtures/flash/corrupt-cws.swf'));
 
 function makeCtx(filename: string, signal?: AbortSignal): DecodeContext {
   return { signal: signal ?? new AbortController().signal, progress: (): void => {}, filename };
@@ -29,6 +30,9 @@ describe('flash decode', () => {
     expect(p.frameCount).toBeTypeOf('number');
     expect(decoded.facts.version).toBe(6);
     expect(decoded.facts.signature).toBe('FWS');
+    // 11000 x 8000 twips in the header RECT = 550 x 400 px.
+    expect(decoded.facts.stageWidth).toBe(550);
+    expect(decoded.facts.stageHeight).toBe(400);
   });
 
   it('decodes CWS and extracts frame facts from decompressed body', async () => {
@@ -37,6 +41,42 @@ describe('flash decode', () => {
     expect(p.signature).toBe('CWS');
     expect(p.version).toBe(6);
     expect(p.frameCount).toBeTypeOf('number');
+  });
+
+  it('marks intact FWS and CWS bodies ok and does not list the sandbox as a loss', async () => {
+    for (const [bytes, name] of [[FWS, 'hello-fws.swf'], [CWS, 'hello-cws.swf']] as const) {
+      const decoded = await decodeSwf(bytes, makeCtx(name));
+      expect(decoded.payload.bodyStatus).toBe('ok');
+      expect(decoded.losses.join(' ')).not.toMatch(/sandbox/);
+      expect(decoded.losses.join(' ')).not.toMatch(/corrupt|truncated/);
+    }
+  });
+
+  it('decodes a truncated CWS (corrupt-cws.swf) as a corrupt body instead of throwing', async () => {
+    const decoded = await decodeSwf(CORRUPT_CWS, makeCtx('corrupt-cws.swf'));
+    const p = decoded.payload as SwfPayload;
+    expect(p.signature).toBe('CWS');
+    expect(p.version).toBe(6);
+    expect(p.uncompressedLength).toBe(97);
+    expect(p.bodyStatus).toBe('corrupt');
+    expect(decoded.fidelity).toBe('partial');
+    expect(decoded.losses.some((l) => l.includes('compressed SWF body is corrupt'))).toBe(true);
+    expect(decoded.losses.some((l) => l.includes('could not decompress SWF body to read frame facts'))).toBe(true);
+    // The original bytes stay available for the "Original SWF" export.
+    expect(Array.from(p.bytes)).toEqual(Array.from(CORRUPT_CWS));
+  });
+
+  it('decodes an FWS shorter than its declared length as a corrupt body', async () => {
+    const decoded = await decodeSwf(FWS.subarray(0, 40), makeCtx('short.swf'));
+    expect(decoded.payload.bodyStatus).toBe('corrupt');
+    expect(decoded.losses.some((l) => l.includes('truncated (40 of 97'))).toBe(true);
+  });
+
+  it('treats ZWS bodies as unverified', async () => {
+    const zws = FWS.slice();
+    zws[0] = 0x5a; // 'Z'
+    const decoded = await decodeSwf(zws, makeCtx('lzma.swf'));
+    expect(decoded.payload.bodyStatus).toBe('unverified');
   });
 
   it('throws CORRUPT for invalid signature', async () => {

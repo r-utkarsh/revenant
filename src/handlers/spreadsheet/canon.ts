@@ -20,7 +20,8 @@ export function canonicalGridJson(grid: Grid): string {
   const cells = grid.cells
     .slice()
     .sort((a, b) => a.row - b.row || a.col - b.col)
-    .map((c) => ({ row: c.row, col: c.col, value: c.value, type: c.type }));
+    // text is only present for formatted DBF numbers, so grids without it (SLK golden) hash as before.
+    .map((c) => (c.text === undefined ? { row: c.row, col: c.col, value: c.value, type: c.type } : { row: c.row, col: c.col, value: c.value, type: c.type, text: c.text }));
 
   return JSON.stringify({ rows: grid.rows, cols: grid.cols, cells });
 }

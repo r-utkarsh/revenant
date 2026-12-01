@@ -65,9 +65,9 @@ describe('ViewerStage', () => {
       />,
     );
 
-    expect(container.textContent).toContain('vendors.slk');
     expect(container.textContent).toContain('42%');
-    expect(container.textContent).toContain('Reanimating');
+    expect(container.textContent).toContain('Stitching it back together');
+    expect(container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('42');
   });
 
   it('renders the handler View, facts and losses once decoded', async () => {
@@ -86,6 +86,11 @@ describe('ViewerStage', () => {
     // vendors.slk has no formula (E) fields, so only the formatting loss applies.
     expect(container.textContent).toContain('formatting dropped');
     expect(container.querySelector('table')).not.toBeNull();
+    // Facts are labelled for people, and the fidelity badge names the level.
+    const facts = container.querySelector('[aria-label="Facts"]');
+    expect(facts?.textContent).toContain('Cells');
+    expect(container.querySelector('[aria-label="Fidelity"]')?.textContent).toContain('full');
+    expect(Array.from(container.querySelectorAll('[role="tab"]')).map((t) => t.textContent)).toEqual(['View', 'Facts', 'Embalm']);
   });
 
   it('renders a generic error with a back action when decode fails', async () => {
@@ -110,13 +115,34 @@ describe('ViewerStage', () => {
 
     expect(container.textContent).toContain('CORRUPT');
     const back = Array.from(container.querySelectorAll('button')).find(
-      (b) => b.textContent === 'Back to autopsy',
+      (b) => b.textContent === 'Back to Autopsy',
     );
     expect(back).not.toBeNull();
     await act(async () => {
       back?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
     expect(wentBack).toBe(true);
+  });
+
+  it('lets the user abort a running decode and go back', async () => {
+    let wentBack = 0;
+    await render(
+      <ViewerStage
+        filename="vendors.slk"
+        chosen={{ handlerId: 'spreadsheet', formatId: 'slk', confidence: 0.8, evidence: [] }}
+        decoded={null}
+        progress={0.1}
+        note="parsed 12 cells"
+        error={null}
+        onBack={() => (wentBack += 1)}
+      />,
+    );
+    expect(container.querySelector('[role="status"]')?.textContent).toBe('10% · parsed 12 cells');
+    const abort = Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Abort and go back');
+    await act(async () => {
+      abort?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(wentBack).toBe(1);
   });
 
   it('falls back to a generic error when the handler is not registered', async () => {
@@ -148,7 +174,9 @@ describe('ViewerStage', () => {
 
     expect(container.textContent).toContain('Embalm');
     expect(container.textContent).toContain('CSV');
-    expect(container.textContent).toContain('Preservation report (JSON)');
+    expect(container.textContent).toContain('Preservation report · JSON');
+    expect(container.textContent).toContain('CSV · sheet 1');
+    expect(container.textContent).toContain('so that metadata leaves your browser');
   });
 
   it('offers a way back from a successful decode', async () => {

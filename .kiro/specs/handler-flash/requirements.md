@@ -45,6 +45,30 @@ WHEN the identified SWF is ready for preservation, THE SYSTEM SHALL export the
 original SWF (`application/x-shockwave-flash`, extension `swf`) and an embed
 snippet (`text/html`, extension `html`).
 
+## Amendment 2026-11-30 (user request: corrupt SWFs and player status)
+
+## REQ-FL-6 — Corrupt body (EARS: IF)
+
+IF the SWF header is valid but the body is damaged (a CWS zlib stream that is
+truncated or invalid, or an FWS shorter than its declared length), THEN THE SYSTEM
+SHALL decode it with `bodyStatus: 'corrupt'`, fidelity `partial` and a loss naming
+the damage, and the View SHALL NOT offer or start the player. Instead it SHALL say
+that the header was read but the body is corrupt, so the movie cannot be played.
+
+**Acceptance criteria**
+- The whole CWS body is inflated to check it, stopping at the declared length or
+  128 MiB, keeping only 64 bytes; `ctx.signal` is honoured.
+- The Original SWF export and the preservation report still work.
+- Fixture: `fixtures/flash/corrupt-cws.swf` (valid CWS header, 12 zlib bytes).
+
+## REQ-FL-7 — Player status (EARS: WHEN)
+
+WHEN the user starts playback, THE SYSTEM SHALL show distinct messages for: the
+player could not start in this browser (`unavailable`), Ruffle could not play the
+movie (`error`), and playing. The sandbox notice ("networking, scripting and URL
+opening disabled") SHALL appear only once the sandbox reports that Ruffle loaded
+the movie. A failed frame is removed.
+
 ## Verification map (this spec)
 
 | REQ-FL | Status | Evidence |
@@ -54,3 +78,5 @@ snippet (`text/html`, extension `html`).
 | REQ-FL-3 | ✅ green | `src/handlers/flash/sniff.test.ts` negatives |
 | REQ-FL-4 | ✅ green | `src/handlers/flash/decode.ts` + `decode.test.ts` |
 | REQ-FL-5 | ✅ green | `src/handlers/flash/exporters.ts` + `golden.test.ts` |
+| REQ-FL-6 | ✅ green | `decode.test.ts`, `View.test.tsx` (corrupt state), `golden.test.ts`, e2e "corrupt SWF" checks |
+| REQ-FL-7 | ✅ green | `View.test.tsx` (states), `public/sandbox/flash.js`, e2e "ruffle boots" checks |

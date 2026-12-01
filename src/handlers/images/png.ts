@@ -56,7 +56,8 @@ function crc32(data: Uint8Array): number {
 
 function chunk(type: string, data: Uint8Array): Uint8Array<ArrayBuffer> {
   const typeBytes = new TextEncoder().encode(type);
-  const crc = crc32(concatBytes(u32be(data.length), concatBytes(typeBytes, data)));
+  // PNG spec 5.3: the CRC covers the chunk type and data, not the length field.
+  const crc = crc32(concatBytes(typeBytes, data));
   return concatBytes(u32be(data.length), typeBytes, data, u32be(crc));
 }
 

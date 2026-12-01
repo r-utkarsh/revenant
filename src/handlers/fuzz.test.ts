@@ -72,7 +72,7 @@ const TARGETS: { name: string; files: string[]; run: (b: Uint8Array, n: string) 
     files: ['spreadsheet/vendors.slk', 'spreadsheet/vendors.dbf', 'spreadsheet/dos-names.dbf'],
     run: (b, n) => decodeSpreadsheet(b, ctx(n)),
   },
-  { name: 'flash', files: ['flash/hello-fws.swf', 'flash/hello-cws.swf'], run: (b, n) => decodeSwf(b, ctx(n)) },
+  { name: 'flash', files: ['flash/hello-fws.swf', 'flash/hello-cws.swf', 'flash/corrupt-cws.swf', 'flash/purple-stage.swf'], run: (b, n) => decodeSwf(b, ctx(n)) },
   { name: 'tracker parser', files: ['tracker/jingle.mod', 'tracker/greetings.mod'], run: async (b) => parseMod(b) },
 ];
 
@@ -109,7 +109,7 @@ describe('fuzz-lite (security contract rule 5)', () => {
     }
   }, 240_000);
 
-  it('flash: a CWS header declaring 4 GB inflates only the frame-fact prefix', async () => {
+  it('flash: a CWS header declaring 4 GB is checked without allocating or inflating 4 GB', async () => {
     const cws = fixture('flash/hello-cws.swf').slice();
     cws[4] = 0xff;
     cws[5] = 0xff;
@@ -118,6 +118,9 @@ describe('fuzz-lite (security contract rule 5)', () => {
     const started = performance.now();
     const decoded = await decodeSwf(cws, ctx('big.swf'));
     expect(decoded.payload.uncompressedLength).toBe(0xffffffff);
+    // The zlib stream itself is intact; it just ends long before the declared length.
+    expect(decoded.payload.bodyStatus).toBe('ok');
+    expect(decoded.losses.some((l) => l.includes('header declares'))).toBe(true);
     expect(performance.now() - started).toBeLessThan(500);
   });
 });

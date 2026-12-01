@@ -1,12 +1,16 @@
 /**
  * @file        src/handlers/flash/decode.ts
  * @purpose     Decodes SWF headers: signature, version, length, and (when possible) frame size/rate/count.
- *              CWS payloads are inflated with zlib to read frame facts; ZWS records an honest loss.
+ *              CWS bodies are inflated in full (counted, not kept) to prove the zlib stream is intact;
+ *              payload.bodyStatus tells the View whether the movie can be played. ZWS records a loss.
  * @layer       handlers/flash (pure: no I/O, honours ctx.signal, never swallows errors)
  * @keyFunctions
  *   - decodeSwf(bytes, ctx): Promise<Decoded<SwfPayload>>
  * @invariants  Original bytes are preserved in payload.bytes; abort checked; malformed headers throw CORRUPT.
- * @security    Decompression bounded to declared uncompressed length; all reads bounds-checked; no network.
+ *              A damaged body is not an error: it decodes with bodyStatus 'corrupt' and a loss, so the
+ *              original SWF can still be exported and reported.
+ * @security    Inflate stops at the declared length or VERIFY_LIMIT (128 MiB) and keeps 64 bytes;
+ *              all reads bounds-checked; no network.
  * @tests       src/handlers/flash/decode.test.ts
  * @spec        handler-flash spec (REQ-FL-4), blueprint §8.1
  */
@@ -14,11 +18,21 @@
 import type { DecodeContext, Decoded } from '../../core/types.ts';
 import { RevenantError } from '../../core/types.ts';
 
+/**
+ * Whether the movie body behind the header is intact.
+ * - ok: FWS has every declared byte, or the CWS zlib stream inflated without error.
+ * - corrupt: FWS is shorter than its header says, or the CWS zlib stream is truncated or invalid.
+ *   The View does not start the player for a corrupt body.
+ * - unverified: ZWS (LZMA is not decoded here), or a CWS body larger than VERIFY_LIMIT.
+ */
+export type SwfBodyStatus = 'ok' | 'corrupt' | 'unverified';
+
 export interface SwfPayload {
   bytes: Uint8Array;
   signature: 'FWS' | 'CWS' | 'ZWS';
   version: number;
   uncompressedLength: number;
+  bodyStatus: SwfBodyStatus;
   frameSize?: { xMin: number; xMax: number; yMin: number; yMax: number };
   frameRate?: number;
   frameCount?: number;
@@ -41,12 +55,25 @@ function checkAbort(ctx: DecodeContext): void {
 /** Frame facts need the RECT (at most 17 bytes) plus rate and count: 64 bytes is plenty. */
 const FRAME_FACT_BYTES = 64;
 
+/** A CWS body is inflated (and counted, not kept) up to this many bytes to prove it is intact. */
+export const VERIFY_LIMIT = 128 * 1024 * 1024;
+
+interface InflateCheck {
+  /** First FRAME_FACT_BYTES of the inflated body (fewer if the stream gave less). */
+  head: Uint8Array;
+  /** Inflated bytes seen, at most `limit` plus one chunk. */
+  total: number;
+  /** The zlib stream threw (truncated or invalid) before `limit` bytes came out. */
+  broken: boolean;
+}
+
 /**
- * Inflates only the first `limit` bytes of a zlib stream, then cancels it, so a CWS header
- * that declares gigabytes cannot make us allocate them. The write is not awaited before reading:
- * a DecompressionStream applies backpressure until its readable side is pulled.
+ * Inflates a zlib stream to check it, keeping only the first FRAME_FACT_BYTES. Stops once `limit`
+ * output bytes have been seen, so a header that declares gigabytes costs time up to the limit but
+ * never memory. A DecompressionStream errors on truncated or invalid input, which is how a corrupt
+ * body is detected. The write is not awaited first: the stream applies backpressure until read.
  */
-async function inflatePrefix(data: Uint8Array, limit: number, ctx: DecodeContext): Promise<Uint8Array> {
+async function inflateCheck(data: Uint8Array, limit: number, ctx: DecodeContext): Promise<InflateCheck> {
   if (typeof DecompressionStream === 'undefined') {
     throw new RevenantError('UNSUPPORTED', 'CWS decompression unavailable in this environment');
   }
@@ -56,21 +83,40 @@ async function inflatePrefix(data: Uint8Array, limit: number, ctx: DecodeContext
   writer.write(data as BufferSource).catch(() => undefined);
   writer.close().catch(() => undefined);
 
-  const out = new Uint8Array(limit);
+  const head = new Uint8Array(FRAME_FACT_BYTES);
+  let kept = 0;
   let total = 0;
+  let broken = false;
+  let reported = 0;
   try {
     while (total < limit) {
       checkAbort(ctx);
-      const { done, value } = await reader.read();
-      if (done) break;
-      const take = Math.min(value.length, limit - total);
-      out.set(value.subarray(0, take), total);
-      total += take;
+      let chunk: Awaited<ReturnType<typeof reader.read>>;
+      try {
+        chunk = await reader.read();
+      } catch {
+        broken = true;
+        break;
+      }
+      if (chunk.done) break;
+      const value = chunk.value;
+      if (kept < FRAME_FACT_BYTES) {
+        const take = Math.min(value.length, FRAME_FACT_BYTES - kept);
+        head.set(value.subarray(0, take), kept);
+        kept += take;
+      }
+      total += value.length;
+      const fraction = Math.min(1, total / limit);
+      if (fraction - reported >= 0.1) {
+        reported = fraction;
+        ctx.progress(0.2 + 0.7 * fraction, 'checking compressed body');
+      }
     }
   } finally {
     reader.cancel().catch(() => undefined);
   }
-  return out.subarray(0, total);
+  checkAbort(ctx);
+  return { head: head.subarray(0, kept), total, broken };
 }
 
 function readRect(bytes: Uint8Array, offset: number): { rect: SwfPayload['frameSize']; next: number } | null {
@@ -133,38 +179,65 @@ export async function decodeSwf(bytes: Uint8Array, ctx: DecodeContext): Promise<
     signature: sig as SwfPayload['signature'],
     version,
     uncompressedLength,
+    bodyStatus: 'unverified',
   };
   const losses: string[] = [];
+  const declaredBody = uncompressedLength - 8;
 
-  try {
-    let body: Uint8Array;
-    if (sig === 'FWS') {
-      body = bytes.subarray(8);
-    } else if (sig === 'CWS') {
-      body = await inflatePrefix(bytes.subarray(8), Math.min(FRAME_FACT_BYTES, Math.max(0, uncompressedLength - 8)), ctx);
+  let head: Uint8Array = new Uint8Array(0);
+  if (sig === 'FWS') {
+    head = bytes.subarray(8, Math.min(bytes.length, 8 + FRAME_FACT_BYTES));
+    if (bytes.length < uncompressedLength) {
+      payload.bodyStatus = 'corrupt';
+      losses.push(
+        `SWF body is truncated (${bytes.length} of ${uncompressedLength} declared bytes present), so the movie cannot be played`,
+      );
     } else {
-      body = new Uint8Array(0);
-      losses.push('ZWS (LZMA) frame facts not parsed in this build; playback depends on Ruffle');
+      payload.bodyStatus = 'ok';
     }
-    if (body.length > 0) {
-      Object.assign(payload, parseFrameFacts(body));
+  } else if (sig === 'CWS') {
+    const limit = Math.min(declaredBody, VERIFY_LIMIT);
+    const check = await inflateCheck(bytes.subarray(8), limit, ctx);
+    head = check.head;
+    if (check.broken) {
+      payload.bodyStatus = 'corrupt';
+      losses.push('the compressed SWF body is corrupt (zlib stream is truncated or invalid), so the movie cannot be played');
+    } else if (check.total < limit) {
+      // The stream ended cleanly but short. Ruffle plays what is there, so this is not a block.
+      payload.bodyStatus = 'ok';
+      losses.push(`decompressed SWF body is ${check.total} bytes but the header declares ${declaredBody}; playback may be incomplete`);
+    } else if (limit < declaredBody) {
+      losses.push(`compressed SWF body checked for the first ${VERIFY_LIMIT} bytes only; the rest is unverified`);
+    } else {
+      payload.bodyStatus = 'ok';
     }
-  } catch (err) {
-    if (err instanceof RevenantError) throw err;
-    // A corrupt zlib stream only costs the frame facts; playback still gets the original bytes.
-    losses.push('could not decompress SWF body to read frame facts (zlib stream is corrupt)');
+  } else {
+    losses.push('ZWS (LZMA) frame facts not parsed in this build; playback depends on Ruffle');
   }
 
-  losses.push('ActionScript 3 support in Ruffle is partial; playback may differ from original Flash Player');
-  losses.push('the movie plays in a sandboxed frame with networking, scripting and URL opening disabled');
+  if (head.length > 0) Object.assign(payload, parseFrameFacts(head));
+  if (sig === 'CWS' && payload.bodyStatus === 'corrupt' && payload.frameCount === undefined) {
+    losses.push('could not decompress SWF body to read frame facts (zlib stream is corrupt)');
+  }
+  if (payload.bodyStatus !== 'corrupt') {
+    losses.push('ActionScript 3 support in Ruffle is partial; playback may differ from original Flash Player');
+  }
 
   ctx.progress(1, 'decoded');
+  // Stage size in pixels (the RECT is in twips, 20 per pixel), when the header RECT was readable.
+  const stage: Record<string, number> = payload.frameSize
+    ? {
+        stageWidth: (payload.frameSize.xMax - payload.frameSize.xMin) / 20,
+        stageHeight: (payload.frameSize.yMax - payload.frameSize.yMin) / 20,
+      }
+    : {};
   return {
     payload,
     facts: {
       signature: sig,
       version,
       uncompressedLength,
+      ...stage,
       frameCount: payload.frameCount ?? 0,
       frameRate: payload.frameRate ?? 0,
     },

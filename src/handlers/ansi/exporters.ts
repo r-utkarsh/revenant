@@ -17,34 +17,10 @@
 import type { Decoded, Exporter } from '../../core/types.ts';
 import type { AnsiCellGrid } from './decode.ts';
 import { canonicalGridJson } from './canon.ts';
+import { renderGrid } from './render.ts';
 
 const DEFAULT_COLS = 80;
 const DEFAULT_ROWS = 24;
-
-/** Foreground/background name -> sRGB triple. Unknown names fall back to the default. */
-const COLOR_MAP: Record<string, [number, number, number]> = {
-  default: [0, 0, 0],
-  black: [0, 0, 0],
-  red: [255, 0, 0],
-  green: [0, 255, 0],
-  yellow: [255, 255, 0],
-  blue: [0, 0, 255],
-  magenta: [255, 0, 255],
-  cyan: [0, 255, 255],
-  white: [255, 255, 255],
-  'bright black': [85, 85, 85],
-  'bright red': [255, 55, 55],
-  'bright green': [0, 255, 85],
-  'bright yellow': [255, 255, 85],
-  'bright blue': [55, 55, 255],
-  'bright magenta': [255, 55, 255],
-  'bright cyan': [85, 255, 255],
-  'bright white': [255, 255, 255],
-};
-
-function colorOf(name: string): [number, number, number] {
-  return COLOR_MAP[name] ?? COLOR_MAP.default;
-}
 
 function concatBytes(a: Uint8Array, b: Uint8Array): Uint8Array {
   const out = new Uint8Array(a.length + b.length);
@@ -126,25 +102,24 @@ function zlibStored(data: Uint8Array): Uint8Array {
   return out;
 }
 
-/** Minimal PNG encoder (8-bit RGB, non-interlaced) over the cell grid. */
+/**
+ * PNG of the art as it appears on screen: 8x16 pixels per cell from the bundled bitmap font and VGA
+ * palette (8-bit RGB, non-interlaced). Same pixels as the View with iCE colours off.
+ */
 export function encodePng(grid: AnsiCellGrid): Uint8Array {
-  const width = grid.cols;
-  const height = grid.rows;
+  const frame = renderGrid(grid);
+  const { width, height } = frame;
   const ihdr = concatBytes(concatBytes(u32be(width), u32be(height)), new Uint8Array([8, 2, 0, 0, 0]));
   const raw = new Uint8Array(height * (1 + width * 3));
-  for (let r = 0; r < height; r += 1) {
-    const rowOffset = r * (1 + width * 3);
+  for (let y = 0; y < height; y += 1) {
+    const rowOffset = y * (1 + width * 3);
     raw[rowOffset] = 0; // filter: none
-    for (let c = 0; c < width; c += 1) {
-      const cell = grid.cells[r]?.[c];
-      const isBlank = cell?.char === ' ';
-      const fg = colorOf(cell?.fg ?? 'default');
-      const bg = colorOf(cell?.bg ?? 'default');
-      const rgb = isBlank ? bg : fg;
-      const p = rowOffset + 1 + c * 3;
-      raw[p] = rgb[0];
-      raw[p + 1] = rgb[1];
-      raw[p + 2] = rgb[2];
+    for (let x = 0; x < width; x += 1) {
+      const src = (y * width + x) * 4;
+      const p = rowOffset + 1 + x * 3;
+      raw[p] = frame.data[src]!;
+      raw[p + 1] = frame.data[src + 1]!;
+      raw[p + 2] = frame.data[src + 2]!;
     }
   }
   const png = concatBytes(
@@ -152,6 +127,59 @@ export function encodePng(grid: AnsiCellGrid): Uint8Array {
     concatBytes(chunk('IHDR', ihdr), concatBytes(chunk('IDAT', zlibStored(raw)), chunk('IEND', new Uint8Array(0)))),
   );
   return png;
+}
+
+/** zlib-compresses with the platform's CompressionStream; null when the platform has none. */
+async function deflateZlib(data: Uint8Array): Promise<Uint8Array | null> {
+  if (typeof CompressionStream === 'undefined') return null;
+  const cs = new CompressionStream('deflate');
+  const writer = cs.writable.getWriter();
+  // Not awaited before reading: the stream applies backpressure until its output is pulled.
+  writer.write(data as BufferSource).catch(() => undefined);
+  writer.close().catch(() => undefined);
+  const reader = cs.readable.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    total += value.length;
+  }
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) {
+    out.set(c, offset);
+    offset += c.length;
+  }
+  return out;
+}
+
+/**
+ * Same pixels as encodePng, with real deflate compression (about 100 times smaller for ANSI art).
+ * Falls back to the stored-block encoder where CompressionStream is missing.
+ */
+export async function encodePngCompressed(grid: AnsiCellGrid): Promise<Uint8Array> {
+  const frame = renderGrid(grid);
+  const { width, height } = frame;
+  const raw = new Uint8Array(height * (1 + width * 3));
+  for (let y = 0; y < height; y += 1) {
+    const rowOffset = y * (1 + width * 3);
+    for (let x = 0; x < width; x += 1) {
+      const src = (y * width + x) * 4;
+      const p = rowOffset + 1 + x * 3;
+      raw[p] = frame.data[src]!;
+      raw[p + 1] = frame.data[src + 1]!;
+      raw[p + 2] = frame.data[src + 2]!;
+    }
+  }
+  const idat = await deflateZlib(raw);
+  if (!idat) return encodePng(grid);
+  const ihdr = concatBytes(concatBytes(u32be(width), u32be(height)), new Uint8Array([8, 2, 0, 0, 0]));
+  return concatBytes(
+    new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    concatBytes(chunk('IHDR', ihdr), concatBytes(chunk('IDAT', idat), chunk('IEND', new Uint8Array(0)))),
+  );
 }
 
 /** Cell grid -> Unicode text lines (one line per row; raw chars, no escape sequences). */
@@ -201,6 +229,6 @@ export const ansiExporters: Exporter<AnsiCellGrid>[] = [
     label: 'PNG',
     mime: 'image/png',
     extension: 'png',
-    run: async (decoded) => new Blob([encodePng(decoded.payload) as BlobPart], { type: 'image/png' }),
+    run: async (decoded) => new Blob([(await encodePngCompressed(decoded.payload)) as BlobPart], { type: 'image/png' }),
   },
 ];

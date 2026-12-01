@@ -7,7 +7,7 @@
       "formatId": "ansi",
       "source": "self-made by scripts/fixtures/generate.ts (no third-party content)",
       "licence": "self-made by the project; MIT (see LICENSE)",
-      "sha256": "1df6cb9f9f8281b04499d07d93dbfb4248ffeb3136bca7390bae0dd79842d794",
+      "sha256": "afd6a96e4a5ad1add1a6b0d08ebce0cb835a338db86f1134bac7eaeccc83ea34",
       "verifiedBy": "generator-only",
       "notes": "80x13 logon screen; CP437 box drawing and blocks; blink/iCE row; ESC[K; SAUCE v00 with title/author/group; EOF marker before SAUCE."
     },
@@ -19,6 +19,15 @@
       "sha256": "45d430878780a274bff5d4a493c78a299c48952e9939322b2b1ab5af187ffd8e",
       "verifiedBy": "generator-only",
       "notes": "80x11 menu; background SGR colours; cursor addressing; ESC[s/ESC[u save-restore; ESC[K. No SAUCE record."
+    },
+    {
+      "path": "fixtures/flash/corrupt-cws.swf",
+      "formatId": "swf",
+      "source": "self-made by scripts/fixtures/generate.ts (no third-party content)",
+      "licence": "self-made by the project; MIT (see LICENSE)",
+      "sha256": "0f40201caee4da710c26c011e5b08f0fe37afa0a39e44c0146604b3e3d4186af",
+      "verifiedBy": "generator-only",
+      "notes": "Valid CWS header (v6, declared length of hello-cws.swf) followed by only the first 12 bytes of its zlib stream. Must decode as bodyStatus corrupt and never start the player."
     },
     {
       "path": "fixtures/flash/hello-cws.swf",
@@ -37,6 +46,15 @@
       "sha256": "5df213b5d246c5840bf609b1de96e27902a7134080052e0a079bc32a03ee5a8e",
       "verifiedBy": "generator-only",
       "notes": "Uncompressed FWS, SWF v6, 550x400 at 24fps, 2 frames: DefineShape rectangle with a solid phosphor fill, placed at (100,100) then moved to (150,125)."
+    },
+    {
+      "path": "fixtures/flash/purple-stage.swf",
+      "formatId": "swf",
+      "source": "self-made by scripts/fixtures/generate.ts (no third-party content)",
+      "licence": "self-made by the project; MIT (see LICENSE)",
+      "sha256": "653540e885500973079ead02a9954cc4a80b575c821d194d8334267718ed9a50",
+      "verifiedBy": "generator-only",
+      "notes": "Uncompressed FWS, SWF v6, 320x240 at 12fps, 1 frame: SetBackgroundColor #8020C0 only. Render check for the sandboxed player."
     },
     {
       "path": "fixtures/images/bones-4bit.pcx",

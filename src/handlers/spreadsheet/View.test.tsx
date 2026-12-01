@@ -8,7 +8,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
-import { SpreadsheetView } from './View.tsx';
+import { SpreadsheetView, columnName } from './View.tsx';
 import type { Decoded } from '../../core/types.ts';
 import type { FormatInfo } from '../../core/types.ts';
 import type { Grid } from './decode.ts';
@@ -67,6 +67,33 @@ describe('SpreadsheetView', () => {
     expect(container.textContent).toContain('NAME');
     expect(container.textContent).toContain('Ada Lovelace');
     expect(container.textContent).toContain('1843');
-    expect(container.textContent).toContain('SYLK spreadsheet');
+    const headers = Array.from(container.querySelectorAll('thead th')).map((th) => th.textContent);
+    expect(headers).toEqual(['', 'A', 'B']);
+    expect(container.textContent).toContain('A1: "NAME"');
+    const grid = container.querySelector('[tabindex="0"]') as HTMLElement;
+    await act(async () => {
+      grid.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      grid.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    });
+    expect(container.textContent).toContain('B2: 1843');
+    expect(columnName(0)).toBe('A');
+    expect(columnName(25)).toBe('Z');
+    expect(columnName(26)).toBe('AA');
+    expect(columnName(701)).toBe('ZZ');
+  });
+
+  it('shows a DBF number with its stored decimals in the cell and the status line', async () => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    const decoded: Decoded<Grid> = {
+      ...DECODED,
+      payload: { rows: 1, cols: 1, cells: [{ row: 1, col: 1, value: 1234.5, type: 'n', text: '1234.50' }] },
+    };
+    await act(async () => {
+      root = createRoot(container);
+      root.render(<SpreadsheetView decoded={decoded} format={FORMAT} />);
+    });
+    expect(container.querySelector('td')?.textContent).toBe('1234.50');
+    expect(container.textContent).toContain('A1: 1234.50');
   });
 });

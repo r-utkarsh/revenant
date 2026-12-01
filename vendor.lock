@@ -13,3 +13,13 @@ ab23c8d226603425f4f4b620aa035c64df46dba9e8149e7e33ef54e0a25547cb  ruffle/ruffle_
 070f9859d2ebe421388cc437ccf950fe98c344850ba91faf340730a00e14df44  ruffle/ruffle_web-wasm_mvp_bg.UMWKJ7EM.wasm
 62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a  ruffle/LICENSE_APACHE
 4de9338a7879c68e911742a7d691f0797ff1ef8d8a6fb978b0c711e258fe959c  ruffle/LICENSE_MIT
+#
+# Fonts (SIL Open Font License 1.1), from github.com/google/fonts at commit
+# 3be84ecb1cb6f259e6766badc72d86fcb28f5232 (2026-11-30). Sizes matched the GitHub API listing.
+6a3412f058c7d8dfd9170c41e85ade48e5156ecb89356110ca57a0a27734af46  fonts/IBMPlexMono-Regular.ttf
+d3c38e55c78f5b0f28009fddba4834ec503278936a5986032424c9bd2d23aa46  fonts/IBMPlexMono-SemiBold.ttf
+7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da  fonts/OFL-IBMPlexMono.txt
+fe9705bbde51af802719246d4608d08d37bde956ab99d9a590da996a5221a24c  fonts/IMFellEnglish-Regular.ttf
+2a3ca501fc4d5efcad9798531e3e06962b1e20c60e464f6cbd6c17630112c773  fonts/OFL-IMFellEnglish.txt
+cf4de751ada78ceac033dbe16a687742939995b77bc2a052ae17a4957958594d  fonts/VT323-Regular.ttf
+27d9af34210253e7ca1251fbace86c6f65b40031d6ce1a75493a1b2093631298  fonts/OFL-VT323.txt

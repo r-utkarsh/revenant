@@ -9,6 +9,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { crc32, inflateSync } from 'node:zlib';
 import { decodePcx } from './decode.ts';
 import { encodeRgbaPng } from './png.ts';
 import { pngExporter } from './exporters.ts';
@@ -60,6 +61,31 @@ describe('images PNG export', () => {
     expect(String.fromCharCode(...png.subarray(png.length - 8, png.length - 4))).toBe('IEND');
   });
 
+  it('writes a correct CRC on every chunk and a zlib stream that inflates to the scanlines', async () => {
+    // Checked with node:zlib, an implementation independent of png.ts. Strict readers (Pillow,
+    // libpng tools) reject a PNG whose CRCs are wrong even though browsers may still show it.
+    const decoded = await decodePcx(PCX_8, makeCtx('bones-8bit.pcx'));
+    for (const png of [encodeRgbaPng(decoded.payload), encodeRgbaPng({ width: 200, height: 100, data: new Uint8Array(200 * 100 * 4) })]) {
+      const types: string[] = [];
+      const idat: Uint8Array[] = [];
+      let offset = 8;
+      while (offset < png.length) {
+        const length = u32be(png, offset);
+        const typeAndData = png.subarray(offset + 4, offset + 8 + length);
+        const type = String.fromCharCode(...typeAndData.subarray(0, 4));
+        types.push(type);
+        expect(u32be(png, offset + 8 + length), `${type} CRC`).toBe(crc32(typeAndData));
+        if (type === 'IDAT') idat.push(typeAndData.subarray(4));
+        offset += 12 + length;
+      }
+      expect(offset).toBe(png.length);
+      expect(types).toEqual(['IHDR', 'IDAT', 'IEND']);
+      const width = u32be(png, 16);
+      const height = u32be(png, 20);
+      expect(inflateSync(Buffer.concat(idat)).length).toBe(height * (1 + width * 4));
+    }
+  });
+
   it('is deterministic for the same image', async () => {
     const decoded = await decodePcx(PCX_8, makeCtx('bones-8bit.pcx'));
     const a = encodeRgbaPng(decoded.payload);
@@ -80,7 +106,7 @@ describe('images PNG export', () => {
 
   it('exposes a PNG exporter with the expected metadata and blob', async () => {
     expect(pngExporter.id).toBe('png');
-    expect(pngExporter.label).toBe('PNG image');
+    expect(pngExporter.label).toBe('PNG');
     expect(pngExporter.mime).toBe('image/png');
     expect(pngExporter.extension).toBe('png');
 

@@ -14,6 +14,7 @@
 
 import { RevenantError } from '../../core/types.ts';
 import type { DecodeContext, Decoded, FileProbe } from '../../core/types.ts';
+import { sanitiseString } from '../../core/sanitise.ts';
 import { hasAnsiSauce, parseSauce } from './sniff.ts';
 
 const DEFAULT_COLS = 80;
@@ -287,9 +288,22 @@ export async function decodeAnsi(bytes: Uint8Array, ctx: DecodeContext): Promise
     losses.push(`${skippedControls} control byte(s) not drawn (CP437 glyphs 0x01-0x1F are not mapped)`);
   }
 
+  // SAUCE strings come from the file: control and bidi characters stripped, length capped (rule 7).
+  const sauceFacts: Record<string, string> = {};
+  if (sauce) {
+    for (const [key, value] of [
+      ['sauceTitle', sauce.title],
+      ['sauceAuthor', sauce.author],
+      ['sauceGroup', sauce.group],
+    ] as const) {
+      const clean = sanitiseString(value.trim(), 64);
+      if (clean.length > 0) sauceFacts[key] = clean;
+    }
+  }
+
   return {
     payload: grid,
-    facts: { cols: grid.cols, rows: grid.rows },
+    facts: { cols: grid.cols, rows: grid.rows, characterSet: 'CP437', ...sauceFacts },
     fidelity: losses.length > 0 ? 'partial' : 'full',
     losses,
   };

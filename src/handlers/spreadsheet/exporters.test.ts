@@ -9,7 +9,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { decodeSlk } from './decode.ts';
-import { toCsv, csvExporter } from './exporters.ts';
+import { toCsv, csvExporter, toJson, jsonExporter, spreadsheetExporters } from './exporters.ts';
 
 const VENDORS = readFileSync(resolve(process.cwd(), 'fixtures/spreadsheet/vendors.slk'));
 
@@ -58,7 +58,7 @@ describe('spreadsheet exporters', () => {
 
   it('exposes a CSV exporter with the expected metadata', async () => {
     expect(csvExporter.id).toBe('csv');
-    expect(csvExporter.label).toBe('CSV (sheet 1)');
+    expect(csvExporter.label).toBe('CSV · sheet 1');
     expect(csvExporter.mime).toBe('text/csv');
     expect(csvExporter.extension).toBe('csv');
 
@@ -85,5 +85,39 @@ describe('csv export injection (security contract rule 8)', () => {
     const decoded = await decodeSlk(slk, makeCtx('inject.slk'));
     const [line] = toCsv(decoded).split('\n');
     expect(line).toBe(`'=HYPERLINK(x),'+1,'-2,'@SUM(A1),-42,plain`);
+  });
+});
+
+describe('json export', () => {
+  it('writes typed cells in row-major order, keeps DBF display text, and carries fidelity and losses', async () => {
+    const decoded = {
+      payload: {
+        rows: 2,
+        cols: 2,
+        cells: [
+          { row: 2, col: 1, value: 0.5, type: 'n' as const, text: '0.50' },
+          { row: 1, col: 1, value: '=HYPERLINK("x")', type: 's' as const },
+        ],
+      },
+      facts: {},
+      fidelity: 'partial' as const,
+      losses: ['formatting dropped'],
+    };
+    const json = JSON.parse(toJson(decoded));
+    expect(json).toEqual({
+      sheet: 1,
+      rows: 2,
+      cols: 2,
+      fidelity: 'partial',
+      losses: ['formatting dropped'],
+      cells: [
+        { row: 1, col: 1, type: 's', value: '=HYPERLINK("x")' },
+        { row: 2, col: 1, type: 'n', value: 0.5, text: '0.50' },
+      ],
+    });
+    const blob = await jsonExporter.run(decoded);
+    expect(blob.type).toBe('application/json');
+    expect(jsonExporter.extension).toBe('json');
+    expect(spreadsheetExporters.map((e) => e.id)).toEqual(['csv', 'json']);
   });
 });

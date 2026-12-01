@@ -37,6 +37,8 @@ commands and results are recorded in `scripts/fixtures/generate.ts` next to the
 | `tracker/greetings.mod` | mod | 2 patterns / 3 orders, sample names carry a BBS greeting (metadata + scroller test) |
 | `flash/hello-fws.swf` | swf | uncompressed FWS v6, 550x400 @ 24fps, 2 frames, DefineShape rectangle placed then moved |
 | `flash/hello-cws.swf` | swf | same movie, zlib-compressed CWS |
+| `flash/corrupt-cws.swf` | swf | valid CWS header (declared length 97) + only the first 12 bytes of the zlib stream; must decode as a corrupt body and never start the player |
+| `flash/purple-stage.swf` | swf | uncompressed FWS v6, 320x240 @ 12fps, 1 frame, SetBackgroundColor `#8020C0` only (render check in `npm run e2e`) |
 | `spreadsheet/vendors.dbf` | dbf | dBASE III, 4 fields (C/N), 3 records, CP1252 language driver, `0x1A` EOF |
 | `spreadsheet/dos-names.dbf` | dbf | dBASE III, CP437 language driver, a NAME field containing byte `0x82` (e-acute) |
 | `spreadsheet/vendors.slk` | slk | `ID;P` SYLK text, 4x4 grid, CRLF line endings, `E` terminator |
@@ -54,7 +56,7 @@ wrong colour or a flipped row rather than as noise.
 | pcx (4bpp) | ImageMagick `magick identify -verbose`, GIMP, XnView | Pillow **cannot** open 4bpp PCX at all (`unknown PCX mode` for every 4-bit file); hand-decoded instead | `generator-only`; hand-decode matches all four landmarks (RLE + nibble order self-consistent) |
 | tga | Pillow, GIMP, `ffmpeg` | **Pillow 12.2.0** | All three TGA variants decode and match landmarks, including the bottom-left RLE origin flip |
 | mod | OpenMPT (open and play), `openmpt123`, `ffprobe` | **libopenmpt via FFmpeg/ffprobe 8.1.1** | `format_name=libopenmpt`, 48 kHz stereo; duration 7.68 s (jingle) and 23.04 s (greetings = 3 patterns x 64 rows x 6 ticks x 20 ms) |
-| swf | **Ruffle** (the real target), `swfdump`, `ffplay` | FFmpeg's `swf` demuxer rejects shape-only movies (`could not find codec parameters`); structural tag walk is clean and CWS decompresses to the identical body | `generator-only` until the `spike/ruffle` branch plays them |
+| swf | **Ruffle** (the real target), `swfdump`, `ffplay` | FFmpeg's `swf` demuxer rejects shape-only movies (`could not find codec parameters`); structural tag walk is clean and CWS decompresses to the identical body. `npm run e2e` boots hello-fws, hello-cws and purple-stage in the pinned Ruffle 0.8.0 (target player, not an independent decoder) | `generator-only` |
 | dbf | `soffice --headless --convert-to csv`, Gnumeric `ssconvert`, Python `dbfread` | none installed | `generator-only` |
 | slk | `soffice --headless --convert-to csv`, Gnumeric `ssconvert` | none installed | `generator-only` |
 

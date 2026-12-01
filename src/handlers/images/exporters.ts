@@ -16,7 +16,7 @@ import { encodeRgbaPng } from './png.ts';
 
 export const pngExporter: Exporter<ImageRgba> = {
   id: 'png',
-  label: 'PNG image',
+  label: 'PNG',
   mime: 'image/png',
   extension: 'png',
   async run(decoded: Decoded<ImageRgba>): Promise<Blob> {

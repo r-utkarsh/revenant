@@ -23,19 +23,49 @@ function makeCtx(filename: string, signal?: AbortSignal): DecodeContext {
   return { signal: signal ?? controller.signal, progress, filename };
 }
 
+describe('ansi decode facts', () => {
+  const ctx = (filename: string): DecodeContext => ({ signal: new AbortController().signal, progress: () => {}, filename });
+
+  it('reports the character set and the SAUCE title, author and group when a SAUCE record exists', async () => {
+    const withSauce = await decodeAnsi(BBS_ART, ctx('bbs-art.ans'));
+    expect(withSauce.facts.characterSet).toBe('CP437');
+    for (const key of ['sauceTitle', 'sauceAuthor', 'sauceGroup']) {
+      expect(typeof withSauce.facts[key], key).toBe('string');
+      expect(String(withSauce.facts[key]).length, key).toBeGreaterThan(0);
+    }
+    const without = await decodeAnsi(DIALUP, ctx('dialup-menu.ans'));
+    expect(without.facts.sauceTitle).toBeUndefined();
+  });
+
+  it('strips control characters from SAUCE strings before they become facts', async () => {
+    const bytes = new Uint8Array(BBS_ART);
+    const titleAt = bytes.length - 128 + 7; // SAUCE record: "SAUCE" + "00" + 35-byte title
+    bytes[titleAt + 1] = 0x07;
+    const decoded = await decodeAnsi(bytes, ctx('bell.ans'));
+    expect(String(decoded.facts.sauceTitle)).not.toContain('\u0007');
+  });
+});
+
 describe('ansi decode', () => {
-  it('resolves a clean SAUCE fixture with fidelity full, growing past SAUCE rows when text wraps', async () => {
+  it('resolves a clean SAUCE fixture with fidelity full and the SAUCE grid size', async () => {
     const decoded = await decodeAnsi(BBS_ART, makeCtx('bbs-art.ans'));
 
     expect(decoded.fidelity).toBe('full');
     expect(decoded.losses).toEqual([]);
     expect(decoded.payload.cols).toBe(80);
-    // SAUCE declares 13 lines; the last line wraps past column 80, so the grid keeps a 14th row
-    // instead of overwriting row 13 (which used to lose the wrapped text).
-    expect(decoded.payload.rows).toBe(14);
-    expect(decoded.facts).toEqual({ cols: 80, rows: 14 });
-    const lastRow = (decoded.payload.cells[13] ?? []).map((c) => c.char).join('').trimEnd();
-    expect(lastRow).toBe('ndards.');
+    expect(decoded.payload.rows).toBe(13);
+    expect(decoded.facts).toMatchObject({ cols: 80, rows: 13, characterSet: 'CP437' });
+    const lastRow = (decoded.payload.cells[12] ?? []).map((c) => c.char).join('').trim();
+    expect(lastRow).toBe('Bulletin: the archive is open. All files verified by 1993 standards.');
+  });
+
+  it('grows past the SAUCE row count when text wraps instead of overwriting the last row', async () => {
+    // A 1-line SAUCE-less art piece whose text is 85 characters wide wraps onto a second row.
+    const decoded = await decodeAnsi(new TextEncoder().encode('x'.repeat(80) + 'tail!'), makeCtx('wrap.ans'));
+    expect(decoded.payload.rows).toBe(24);
+    const row = (r: number): string => (decoded.payload.cells[r] ?? []).map((c) => c.char).join('').trimEnd();
+    expect(row(0)).toBe('x'.repeat(80));
+    expect(row(1)).toBe('tail!');
   });
 
   it('treats CR and LF as line control instead of dropping them', async () => {

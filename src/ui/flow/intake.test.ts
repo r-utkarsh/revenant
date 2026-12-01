@@ -9,7 +9,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { intakeFile } from './intake.ts';
+import { EmptyFileError, intakeFile } from './intake.ts';
 import { RevenantError } from '../../core/types.ts';
 
 // jsdom 24 does not implement Blob.prototype.arrayBuffer(). Patch it once so
@@ -38,7 +38,7 @@ describe('intakeFile', () => {
 
     expect(intake.filename).toBe('bbs-art.ans');
     expect(intake.sizeBytes).toBe(file.size);
-    expect(intake.sha256).toBe('1df6cb9f9f8281b04499d07d93dbfb4248ffeb3136bca7390bae0dd79842d794');
+    expect(intake.sha256).toBe('afd6a96e4a5ad1add1a6b0d08ebce0cb835a338db86f1134bac7eaeccc83ea34');
     expect(intake.bytes.length).toBe(file.size);
 
     const ansi = intake.candidates.find((c) => c.formatId === 'ansi');
@@ -79,5 +79,13 @@ describe('intakeFile', () => {
     const fake = { size: 65 * 1024 * 1024, name: 'huge.ans' } as File;
     await expect(intakeFile(fake)).rejects.toMatchObject({ code: 'TOO_LARGE' });
     await expect(intakeFile(fake)).rejects.toBeInstanceOf(RevenantError);
+  });
+
+  it('rejects a 0-byte file at intake, before probing or hashing', async () => {
+    const steps: number[] = [];
+    const promise = intakeFile(new File([], 'empty.ans'), (n) => steps.push(n));
+    await expect(promise).rejects.toBeInstanceOf(EmptyFileError);
+    await expect(promise).rejects.toBeInstanceOf(RevenantError);
+    expect(steps).toEqual([]);
   });
 });

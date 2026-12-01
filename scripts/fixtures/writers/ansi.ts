@@ -134,7 +134,8 @@ function buildBbsArt(): Uint8Array {
   s.esc('0;32m').text(' to resurrect a file...');
   s.esc('K');
 
-  s.esc('13;20H').esc('0;35m').text('Bulletin: the archive is open. All files verified by 1993 standards.');
+  // Column 7 + 68 characters ends at column 74, inside the 80-column screen (it used to wrap).
+  s.esc('13;7H').esc('0;35m').text('Bulletin: the archive is open. All files verified by 1993 standards.');
   s.esc('0m');
 
   const art = s.toBytes();

@@ -11,9 +11,11 @@ const FORMAT = { id: 'swf', name: 'Flash movie', software: 'Macromedia / Adobe F
 describe('note client', () => {
   it('builds a static note from format metadata without the network', () => {
     const note = staticNote(FORMAT, 'partial');
-    expect(note).toContain('Flash movie');
-    expect(note).toContain('1996');
+    expect(note).toContain('Flash Player reached end-of-life on 2020-12-31');
     expect(note).toContain('losses list');
+    expect(staticNote(FORMAT, 'full')).toContain('recovered everything');
+    // Formats without a lore line fall back to name and software.
+    expect(staticNote({ ...FORMAT, id: 'xyz', name: 'Mystery', software: 'Nobody' }, 'full')).toContain('Mystery, made with Nobody.');
   });
 
   it('sends only allow-listed facts, never names, hashes or unknown keys', () => {

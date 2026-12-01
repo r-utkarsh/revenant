@@ -1,8 +1,8 @@
 /**
  * @file        src/ui/Onboarding/index.test.tsx
- * @purpose     Tests for the Onboarding beats: first-beat copy, forward/back navigation, completion.
+ * @purpose     Tests for the welcome screen: promise, phases, supported families, Begin.
  * @covers      src/ui/Onboarding/index.tsx
- * @spec        blueprint §12 (B2 reanimation, gallery, onboarding), .kiro/steering/design-system.md
+ * @spec        DESIGN.md (01 Onboarding)
  */
 
 import { describe, it, expect, afterEach } from 'vitest';
@@ -17,57 +17,39 @@ describe('Onboarding', () => {
   let root: Root | null = null;
 
   afterEach(() => {
-    if (root) {
-      act(() => {
-        root?.unmount();
-      });
-    }
+    if (root) act(() => root?.unmount());
     container?.remove();
-    container = document.createElement('div');
-    document.body.appendChild(container);
     root = null;
   });
 
-  it('renders the first beat with its copy', async () => {
+  it('states the promise, the three phases and only the families this build reads', async () => {
     container = document.createElement('div');
     document.body.appendChild(container);
     await act(async () => {
       root = createRoot(container);
       root.render(<Onboarding />);
     });
-
-    expect(container.textContent).toContain('The bits survived');
-    expect(container.textContent).toContain('alive');
+    expect(container.querySelector('h1')?.textContent).toBe('Drop a dead file.Watch it walk again.');
+    for (const phase of ['Identify', 'Resurrect', 'Preserve']) expect(container.textContent).toContain(phase);
+    expect(container.textContent).toContain('dBASE · SYLK');
+    // Lotus WK1 is deferred, so the welcome screen must not promise it.
+    expect(container.textContent).not.toContain('Lotus');
+    expect(container.textContent).toContain('No uploads. No accounts. No analytics.');
   });
 
-  it('advances beats and completes via Begin, calling onDone once', async () => {
+  it('calls onDone once from Begin', async () => {
+    let done = 0;
     container = document.createElement('div');
     document.body.appendChild(container);
-    let done = 0;
     await act(async () => {
       root = createRoot(container);
-      root.render(<Onboarding onDone={() => done += 1} />);
+      root.render(<Onboarding onDone={() => (done += 1)} />);
     });
-
-    expect(container.textContent).toContain('The bits survived');
+    const begin = Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Begin');
     await act(async () => {
-      const next = container.querySelectorAll('button')[1];
-      next?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      begin?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      begin?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
-    expect(container.textContent).toContain('Drop a dead file');
-    await act(async () => {
-      const next = container.querySelectorAll('button')[1];
-      next?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    });
-    expect(container.textContent).toContain('Runs in your browser');
-    let begin: HTMLButtonElement | undefined;
-    await act(async () => {
-      const buttons = container.querySelectorAll('button');
-      begin = buttons[buttons.length - 1] as HTMLButtonElement;
-      begin.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    });
-
-    expect(begin?.textContent).toContain('Begin');
     expect(done).toBe(1);
   });
 });

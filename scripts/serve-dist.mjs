@@ -113,6 +113,11 @@ const server = http.createServer((req, res) => {
   else createReadStream(file).pipe(res);
 });
 
+// WebSocket upgrades never reach the request handler; log them so the e2e can prove none arrived.
+server.on('upgrade', (req, socket) => {
+  console.log(` UPGRADE  origin=`);
+  socket.destroy();
+});
 server.listen(port, '127.0.0.1', () => console.log(`serve-dist: http://127.0.0.1:${port}/ (loopback only)`));
 server.on('error', (error) => {
   console.error(error.message);
