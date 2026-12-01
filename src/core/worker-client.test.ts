@@ -158,6 +158,29 @@ describe('decodeInWorker', () => {
     });
   });
 
+  it('after a crash, the next decode gets a fresh worker created when that decode starts', async () => {
+    const workers = [makeMockWorker(), makeMockWorker()];
+    let created = 0;
+    setWorkerFactory(() => workers[created++]!.worker as unknown as Worker);
+
+    const first = decodeInWorker({ ...baseRequest, bytes: new Uint8Array([1]) });
+    workers[0]!.simulateError();
+    await expect(first).rejects.toMatchObject({ code: 'CORRUPT' });
+    expect(workers[0]!.terminateCalled).toBe(true);
+    // No replacement is created ahead of time, so a worker that fails while loading cannot
+    // report its error before anyone listens.
+    expect(created).toBe(1);
+
+    const second = decodeInWorker({ ...baseRequest, bytes: new Uint8Array([2]) });
+    expect(created).toBe(2);
+    workers[1]!.simulateMessage({
+      type: 'done',
+      decoded: { payload: null, facts: {}, fidelity: 'full', losses: [] },
+      sha256: SHA256,
+    });
+    await expect(second).resolves.toMatchObject({ sha256: SHA256 });
+  });
+
   it('rejects busy when a decode is already in flight', async () => {
     const req1 = { ...baseRequest };
     const req2 = { ...baseRequest, bytes: new Uint8Array([4, 5]) };

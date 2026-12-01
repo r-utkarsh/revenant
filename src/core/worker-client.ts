@@ -47,9 +47,14 @@ function getWorker(): Worker {
   return worker;
 }
 
+/**
+ * Drops the current worker; the next decode creates a fresh one. Creating it here instead would let
+ * a worker that fails while loading report that error before anyone listens, and the next decode
+ * would then wait for the full watchdog.
+ */
 function recreateWorker(): void {
   worker?.terminate();
-  worker = workerFactory();
+  worker = null;
 }
 
 export async function decodeInWorker(req: DecodeRequest): Promise<DecodeResult> {
