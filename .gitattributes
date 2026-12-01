@@ -1,0 +1,13 @@
+# Binary fixtures — never apply line-ending conversion, never diff as text.
+# Adding a fixture of a new type means adding its extension here.
+*.pcx binary
+*.tga binary
+*.swf binary
+*.mod binary
+*.ans binary
+*.dbf binary
+# SYLK is text, but the generator writes CRLF on purpose and MANIFEST.json pins those exact bytes.
+*.slk binary
+
+# Vendored third-party files are pinned by SHA-256 in vendor.lock: never convert their line endings.
+public/ruffle/** -text

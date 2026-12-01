@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "mode": "standalone",
+  "ir": null,
+  "map": null,
+  "run": {
+    "locale": "en",
+    "openAnalysis": true,
+    "resume": {
+      "command": "node C:\\Users\\utkar\\.agents\\skills\\archify\\bin\\archify.mjs start C:\\Users\\utkar\\Desktop\\kiroween --out C:\\Users\\utkar\\Desktop\\kiroween\\.archify\\architecture-revenant-20261128-01 --locale en --language ts --baseline C:\\Users\\utkar\\Desktop\\kiroween\\.archify\\architecture-revenant-20261128-01\\baseline.json --quality standard",
+      "shell": "cmd.exe"
+    },
+    "suppressed": [],
+    "exclude": [
+      "**/node_modules/**",
+      "**/dist/**",
+      "**/build/**",
+      "**/target/**/*.java",
+      "**/coverage/**",
+      "**/*.d.ts",
+      "**/venv/**",
+      "**/venv-*/**",
+      "**/.venv/**",
+      "**/site-packages/**",
+      "**/__pycache__/**",
+      "**/.pytest_cache/**",
+      "**/.git/**",
+      "**/_archive/**"
+    ],
+    "otherLanguages": [],
+    "boundaries": null
+  }
+}

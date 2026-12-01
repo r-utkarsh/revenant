@@ -1,0 +1,2432 @@
+{
+  "schema_version": 1,
+  "repository": {
+    "revision": null,
+    "baseRevision": "0949244e998f6b55976619a05ed46de6202b33a6",
+    "sourceKind": "working-tree",
+    "root": ".",
+    "url": "https://github.com/r-utkarsh/revenant.git",
+    "language": "ts",
+    "adapter": "typescript@5.9.3",
+    "adapterRevision": 30,
+    "snapshotId": "9a15e6f0d121550b0debaafcc4a1f79e0a8c66ac6c348473372d2de019685786"
+  },
+  "rules": [
+    "coupling/import-cycle",
+    "coupling/cycle",
+    "coupling/hub",
+    "coupling/concentration",
+    "coupling/internal-leak",
+    "complexity/function"
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 12,
+    "info": 20,
+    "suppressed": 0
+  },
+  "analysis": {
+    "analyzer": {
+      "name": "@archify/code-analysis",
+      "version": "0.1.0-dev.1"
+    },
+    "language": "ts",
+    "adapter": "typescript@5.9.3",
+    "adapterRevision": 30,
+    "configDigest": "d397e2218ca2e4e99d58638cbd078e3ff3f853b160fd02e61013868859f6e58d",
+    "ruleVersions": {
+      "complexity/function": 1,
+      "coupling/concentration": 1,
+      "coupling/cycle": 2,
+      "coupling/hub": 1,
+      "coupling/import-cycle": 3,
+      "coupling/internal-leak": 1
+    },
+    "tsProjects": [
+      {
+        "config": null,
+        "optionsDigest": "9167281fd736d5b33fbf5d47ebaf96e43bc05c1e45b269faf80a3020c23a13fd",
+        "files": [
+          "eslint.config.js",
+          "postcss.config.js",
+          "public/ruffle/ruffle.js",
+          "scripts/check-headers.js",
+          "scripts/fixtures/generate.ts",
+          "scripts/fixtures/lib.ts",
+          "scripts/fixtures/verify.ts",
+          "scripts/fixtures/writers/ansi.ts",
+          "scripts/fixtures/writers/dbf.ts",
+          "scripts/fixtures/writers/mod.ts",
+          "scripts/fixtures/writers/pcx.ts",
+          "scripts/fixtures/writers/pixels.ts",
+          "scripts/fixtures/writers/sauce.ts",
+          "scripts/fixtures/writers/swf.ts",
+          "scripts/fixtures/writers/sylk.ts",
+          "scripts/fixtures/writers/tga.ts",
+          "spike/ruffle/serve.mjs",
+          "spike/ruffle/vendor/ruffle.js",
+          "tailwind.config.ts"
+        ],
+        "members": [
+          "eslint.config.js",
+          "postcss.config.js",
+          "public/ruffle/ruffle.js",
+          "scripts/check-headers.js",
+          "scripts/fixtures/generate.ts",
+          "scripts/fixtures/lib.ts",
+          "scripts/fixtures/verify.ts",
+          "scripts/fixtures/writers/ansi.ts",
+          "scripts/fixtures/writers/dbf.ts",
+          "scripts/fixtures/writers/mod.ts",
+          "scripts/fixtures/writers/pcx.ts",
+          "scripts/fixtures/writers/pixels.ts",
+          "scripts/fixtures/writers/sauce.ts",
+          "scripts/fixtures/writers/swf.ts",
+          "scripts/fixtures/writers/sylk.ts",
+          "scripts/fixtures/writers/tga.ts",
+          "spike/ruffle/serve.mjs",
+          "spike/ruffle/vendor/ruffle.js",
+          "tailwind.config.ts"
+        ],
+        "sdkIndex": 0,
+        "sdkVersion": "5.9.3"
+      },
+      {
+        "config": "tsconfig.json",
+        "optionsDigest": "4f3822c93bf3f86f27073e3d0d0041ffbdf3df986e2bc4b2f8d0463769217c66",
+        "selectionDigest": "401c4e70608cb3f0b3a69a7328c240841942059d8a8675b0d649c0fc7e67fead",
+        "files": [
+          "src/App.test.tsx",
+          "src/App.tsx",
+          "src/core/decode-runner.test.ts",
+          "src/core/decode-runner.ts",
+          "src/core/decode.worker.ts",
+          "src/core/hash.test.ts",
+          "src/core/hash.ts",
+          "src/core/identify.test.ts",
+          "src/core/identify.ts",
+          "src/core/morgue-idb.ts",
+          "src/core/morgue.test.ts",
+          "src/core/morgue.ts",
+          "src/core/probe.test.ts",
+          "src/core/probe.ts",
+          "src/core/registry.ts",
+          "src/core/report.test.ts",
+          "src/core/report.ts",
+          "src/core/sanitise.test.ts",
+          "src/core/sanitise.ts",
+          "src/core/smoke.test.ts",
+          "src/core/sniff-conformance.test.ts",
+          "src/core/sniff-conformance.ts",
+          "src/core/types.ts",
+          "src/core/worker-client.test.ts",
+          "src/core/worker-client.ts",
+          "src/core/worker-messages.test.ts",
+          "src/core/worker-messages.ts",
+          "src/handlers/ansi/View.tsx",
+          "src/handlers/ansi/canon.ts",
+          "src/handlers/ansi/conformance.test.ts",
+          "src/handlers/ansi/decode.test.ts",
+          "src/handlers/ansi/decode.ts",
+          "src/handlers/ansi/exporters.test.ts",
+          "src/handlers/ansi/exporters.ts",
+          "src/handlers/ansi/golden.test.ts",
+          "src/handlers/ansi/index.ts",
+          "src/handlers/ansi/sniff.test.ts",
+          "src/handlers/ansi/sniff.ts",
+          "src/handlers/flash/View.test.tsx",
+          "src/handlers/flash/View.tsx",
+          "src/handlers/flash/conformance.test.ts",
+          "src/handlers/flash/decode.test.ts",
+          "src/handlers/flash/decode.ts",
+          "src/handlers/flash/exporters.test.ts",
+          "src/handlers/flash/exporters.ts",
+          "src/handlers/flash/golden.test.ts",
+          "src/handlers/flash/index.ts",
+          "src/handlers/flash/sniff.test.ts",
+          "src/handlers/flash/sniff.ts",
+          "src/handlers/images/View.test.tsx",
+          "src/handlers/images/View.tsx",
+          "src/handlers/images/conformance.test.ts",
+          "src/handlers/images/decode.test.ts",
+          "src/handlers/images/decode.ts",
+          "src/handlers/images/exporters.test.ts",
+          "src/handlers/images/exporters.ts",
+          "src/handlers/images/golden.test.ts",
+          "src/handlers/images/index.ts",
+          "src/handlers/images/png.ts",
+          "src/handlers/images/sniff.test.ts",
+          "src/handlers/images/sniff.ts",
+          "src/handlers/index.ts",
+          "src/handlers/spreadsheet/View.test.tsx",
+          "src/handlers/spreadsheet/View.tsx",
+          "src/handlers/spreadsheet/canon.ts",
+          "src/handlers/spreadsheet/conformance.test.ts",
+          "src/handlers/spreadsheet/decode.test.ts",
+          "src/handlers/spreadsheet/decode.ts",
+          "src/handlers/spreadsheet/exporters.test.ts",
+          "src/handlers/spreadsheet/exporters.ts",
+          "src/handlers/spreadsheet/golden.test.ts",
+          "src/handlers/spreadsheet/index.ts",
+          "src/handlers/spreadsheet/sniff.test.ts",
+          "src/handlers/spreadsheet/sniff.ts",
+          "src/handlers/tracker/View.test.tsx",
+          "src/handlers/tracker/View.tsx",
+          "src/handlers/tracker/conformance.test.ts",
+          "src/handlers/tracker/decode.test.ts",
+          "src/handlers/tracker/decode.ts",
+          "src/handlers/tracker/exporters.test.ts",
+          "src/handlers/tracker/exporters.ts",
+          "src/handlers/tracker/golden.test.ts",
+          "src/handlers/tracker/index.ts",
+          "src/handlers/tracker/sniff.test.ts",
+          "src/handlers/tracker/sniff.ts",
+          "src/handlers/tracker/wav.ts",
+          "src/main.tsx",
+          "src/state/store.ts",
+          "src/ui/Autopsy/index.test.tsx",
+          "src/ui/Autopsy/index.tsx",
+          "src/ui/DropZone/index.test.tsx",
+          "src/ui/DropZone/index.tsx",
+          "src/ui/Gallery/index.test.tsx",
+          "src/ui/Gallery/index.tsx",
+          "src/ui/Morgue/index.test.tsx",
+          "src/ui/Morgue/index.tsx",
+          "src/ui/Onboarding/index.test.tsx",
+          "src/ui/Onboarding/index.tsx",
+          "src/ui/Reanimate/index.test.tsx",
+          "src/ui/Reanimate/index.tsx",
+          "src/ui/ToeTag/index.test.tsx",
+          "src/ui/ToeTag/index.tsx",
+          "src/ui/ViewerLayout/index.test.tsx",
+          "src/ui/ViewerLayout/index.tsx",
+          "src/ui/flow/ViewerStage.test.tsx",
+          "src/ui/flow/ViewerStage.tsx",
+          "src/ui/flow/intake.test.ts",
+          "src/ui/flow/intake.ts",
+          "vite.config.ts"
+        ],
+        "members": [
+          "src/App.test.tsx",
+          "src/App.tsx",
+          "src/core/decode-runner.test.ts",
+          "src/core/decode-runner.ts",
+          "src/core/decode.worker.ts",
+          "src/core/hash.test.ts",
+          "src/core/hash.ts",
+          "src/core/identify.test.ts",
+          "src/core/identify.ts",
+          "src/core/morgue-idb.ts",
+          "src/core/morgue.test.ts",
+          "src/core/morgue.ts",
+          "src/core/probe.test.ts",
+          "src/core/probe.ts",
+          "src/core/registry.ts",
+          "src/core/report.test.ts",
+          "src/core/report.ts",
+          "src/core/sanitise.test.ts",
+          "src/core/sanitise.ts",
+          "src/core/smoke.test.ts",
+          "src/core/sniff-conformance.test.ts",
+          "src/core/sniff-conformance.ts",
+          "src/core/types.ts",
+          "src/core/worker-client.test.ts",
+          "src/core/worker-client.ts",
+          "src/core/worker-messages.test.ts",
+          "src/core/worker-messages.ts",
+          "src/handlers/ansi/View.tsx",
+          "src/handlers/ansi/canon.ts",
+          "src/handlers/ansi/conformance.test.ts",
+          "src/handlers/ansi/decode.test.ts",
+          "src/handlers/ansi/decode.ts",
+          "src/handlers/ansi/exporters.test.ts",
+          "src/handlers/ansi/exporters.ts",
+          "src/handlers/ansi/golden.test.ts",
+          "src/handlers/ansi/index.ts",
+          "src/handlers/ansi/sniff.test.ts",
+          "src/handlers/ansi/sniff.ts",
+          "src/handlers/flash/View.test.tsx",
+          "src/handlers/flash/View.tsx",
+          "src/handlers/flash/conformance.test.ts",
+          "src/handlers/flash/decode.test.ts",
+          "src/handlers/flash/decode.ts",
+          "src/handlers/flash/exporters.test.ts",
+          "src/handlers/flash/exporters.ts",
+          "src/handlers/flash/golden.test.ts",
+          "src/handlers/flash/index.ts",
+          "src/handlers/flash/sniff.test.ts",
+          "src/handlers/flash/sniff.ts",
+          "src/handlers/images/View.test.tsx",
+          "src/handlers/images/View.tsx",
+          "src/handlers/images/conformance.test.ts",
+          "src/handlers/images/decode.test.ts",
+          "src/handlers/images/decode.ts",
+          "src/handlers/images/exporters.test.ts",
+          "src/handlers/images/exporters.ts",
+          "src/handlers/images/golden.test.ts",
+          "src/handlers/images/index.ts",
+          "src/handlers/images/png.ts",
+          "src/handlers/images/sniff.test.ts",
+          "src/handlers/images/sniff.ts",
+          "src/handlers/index.ts",
+          "src/handlers/spreadsheet/View.test.tsx",
+          "src/handlers/spreadsheet/View.tsx",
+          "src/handlers/spreadsheet/canon.ts",
+          "src/handlers/spreadsheet/conformance.test.ts",
+          "src/handlers/spreadsheet/decode.test.ts",
+          "src/handlers/spreadsheet/decode.ts",
+          "src/handlers/spreadsheet/exporters.test.ts",
+          "src/handlers/spreadsheet/exporters.ts",
+          "src/handlers/spreadsheet/golden.test.ts",
+          "src/handlers/spreadsheet/index.ts",
+          "src/handlers/spreadsheet/sniff.test.ts",
+          "src/handlers/spreadsheet/sniff.ts",
+          "src/handlers/tracker/View.test.tsx",
+          "src/handlers/tracker/View.tsx",
+          "src/handlers/tracker/conformance.test.ts",
+          "src/handlers/tracker/decode.test.ts",
+          "src/handlers/tracker/decode.ts",
+          "src/handlers/tracker/exporters.test.ts",
+          "src/handlers/tracker/exporters.ts",
+          "src/handlers/tracker/golden.test.ts",
+          "src/handlers/tracker/index.ts",
+          "src/handlers/tracker/sniff.test.ts",
+          "src/handlers/tracker/sniff.ts",
+          "src/handlers/tracker/wav.ts",
+          "src/main.tsx",
+          "src/state/store.ts",
+          "src/ui/Autopsy/index.test.tsx",
+          "src/ui/Autopsy/index.tsx",
+          "src/ui/DropZone/index.test.tsx",
+          "src/ui/DropZone/index.tsx",
+          "src/ui/Gallery/index.test.tsx",
+          "src/ui/Gallery/index.tsx",
+          "src/ui/Morgue/index.test.tsx",
+          "src/ui/Morgue/index.tsx",
+          "src/ui/Onboarding/index.test.tsx",
+          "src/ui/Onboarding/index.tsx",
+          "src/ui/Reanimate/index.test.tsx",
+          "src/ui/Reanimate/index.tsx",
+          "src/ui/ToeTag/index.test.tsx",
+          "src/ui/ToeTag/index.tsx",
+          "src/ui/ViewerLayout/index.test.tsx",
+          "src/ui/ViewerLayout/index.tsx",
+          "src/ui/flow/ViewerStage.test.tsx",
+          "src/ui/flow/ViewerStage.tsx",
+          "src/ui/flow/intake.test.ts",
+          "src/ui/flow/intake.ts",
+          "vite.config.ts"
+        ],
+        "sdkIndex": 0,
+        "sdkVersion": "5.9.3"
+      },
+      {
+        "config": "tools/revenant-bytes-mcp/tsconfig.json",
+        "optionsDigest": "4ee2d2c332ef0a509792c88dfabc6f0125327ca612ffc730834c657475658db7",
+        "selectionDigest": "f3a7a6f7089b2ba142b04e38e73af1346eb2c93dce599e80327d6ef5e3d7e93e",
+        "files": [
+          "tools/revenant-bytes-mcp/src/index.ts"
+        ],
+        "members": [
+          "tools/revenant-bytes-mcp/src/index.ts"
+        ],
+        "sdkIndex": 0,
+        "sdkVersion": "5.9.3"
+      }
+    ],
+    "tsSdks": [
+      {
+        "version": "5.9.3",
+        "source": "bundled",
+        "status": "fallback",
+        "packagePath": null
+      }
+    ],
+    "coverage": {
+      "files": 77,
+      "excludedRoles": [
+        "generated",
+        "test"
+      ],
+      "parseErrors": []
+    }
+  },
+  "diagnostics": [
+    {
+      "id": "COMP-2c81c73ec20d",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "<anonymous> in public/ruffle/ruffle.js has cyclomatic complexity 90 (3718 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "public/ruffle/ruffle.js",
+        "function": "<anonymous>",
+        "line": 1,
+        "endLine": 3718
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 25,
+          "nesting": 6
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 90,
+        "nesting": 5,
+        "deepestLine": 3671,
+        "length": 3718
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "public/ruffle/ruffle.js"
+        ],
+        "lines": [
+          1,
+          3718
+        ],
+        "sha256": "651128f4a805134a4873d15299fa86ccd410a558f5294bbae40c420541dae9e6"
+      }
+    },
+    {
+      "id": "COMP-985d3404c548",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "<anonymous>.<locals>.D6 in public/ruffle/ruffle.js has cyclomatic complexity 18 (2 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "public/ruffle/ruffle.js",
+        "function": "<anonymous>.<locals>.D6",
+        "line": 1,
+        "endLine": 2
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 18,
+        "nesting": 2,
+        "deepestLine": 1,
+        "length": 2
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "public/ruffle/ruffle.js"
+        ],
+        "lines": [
+          1,
+          2
+        ],
+        "sha256": "332668322eafe5f3a9ecba405d506d035e3e67b369d94bab119b6a67b231f0bf"
+      }
+    },
+    {
+      "id": "COMP-0c8715e3efc6",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "<anonymous>.<locals>.Et in public/ruffle/ruffle.js has cyclomatic complexity 16 (1 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "public/ruffle/ruffle.js",
+        "function": "<anonymous>.<locals>.Et",
+        "line": 1,
+        "endLine": 1
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 16,
+        "nesting": 2,
+        "deepestLine": 1,
+        "length": 1
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "public/ruffle/ruffle.js"
+        ],
+        "lines": [
+          1,
+          1
+        ],
+        "sha256": "9f824023c0ae264f5b70b41cd8561ace7cf473bea9e9535b1622cec7c9c08c03"
+      }
+    },
+    {
+      "id": "COMP-29c42b569442",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "<anonymous>.<locals>.Ma in public/ruffle/ruffle.js has cyclomatic complexity 34 (1 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "public/ruffle/ruffle.js",
+        "function": "<anonymous>.<locals>.Ma",
+        "line": 3672,
+        "endLine": 3672
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 25,
+          "nesting": 6
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 34,
+        "nesting": 3,
+        "deepestLine": 3672,
+        "length": 1
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "public/ruffle/ruffle.js"
+        ],
+        "lines": [
+          3672,
+          3672
+        ],
+        "sha256": "b258e009d305ce3bafd9b805214b77fa0c01fdfaf52c68fea09b252f5963ba00"
+      }
+    },
+    {
+      "id": "COMP-9cb73ad30741",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "<anonymous>.<locals>.N6 in public/ruffle/ruffle.js has cyclomatic complexity 18 (2 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "public/ruffle/ruffle.js",
+        "function": "<anonymous>.<locals>.N6",
+        "line": 2,
+        "endLine": 3
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 18,
+        "nesting": 2,
+        "deepestLine": 2,
+        "length": 2
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "public/ruffle/ruffle.js"
+        ],
+        "lines": [
+          2,
+          3
+        ],
+        "sha256": "b3f8fa1c486b161a47efd548012db2e2fb37ab08975d105d381387dda55b79f8"
+      }
+    },
+    {
+      "id": "COMP-f0ae80ccca09",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "<anonymous>.<locals>._6 in public/ruffle/ruffle.js has cyclomatic complexity 31 and nesting depth 6 (1 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "public/ruffle/ruffle.js",
+        "function": "<anonymous>.<locals>._6",
+        "line": 4,
+        "endLine": 4
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 25,
+          "nesting": 6
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 31,
+        "nesting": 6,
+        "deepestLine": 4,
+        "length": 1
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "public/ruffle/ruffle.js"
+        ],
+        "lines": [
+          4,
+          4
+        ],
+        "sha256": "0e336e709a767f2720ae24346a0f6aebc5983be5b0acd7b8f05565283771d3bc"
+      }
+    },
+    {
+      "id": "COMP-0f1d04c68efc",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "<anonymous>.<locals>.fo in public/ruffle/ruffle.js has cyclomatic complexity 33 (1 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "public/ruffle/ruffle.js",
+        "function": "<anonymous>.<locals>.fo",
+        "line": 3672,
+        "endLine": 3672
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 25,
+          "nesting": 6
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 33,
+        "nesting": 3,
+        "deepestLine": 3672,
+        "length": 1
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "public/ruffle/ruffle.js"
+        ],
+        "lines": [
+          3672,
+          3672
+        ],
+        "sha256": "b258e009d305ce3bafd9b805214b77fa0c01fdfaf52c68fea09b252f5963ba00"
+      }
+    },
+    {
+      "id": "COMP-de123b928140",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "<anonymous>.<locals>.hA.matches in public/ruffle/ruffle.js has cyclomatic complexity 20 (1 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "public/ruffle/ruffle.js",
+        "function": "<anonymous>.<locals>.hA.matches",
+        "line": 4,
+        "endLine": 4
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 20,
+        "nesting": 0,
+        "deepestLine": 4,
+        "length": 1
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "public/ruffle/ruffle.js"
+        ],
+        "lines": [
+          4,
+          4
+        ],
+        "sha256": "0e336e709a767f2720ae24346a0f6aebc5983be5b0acd7b8f05565283771d3bc"
+      }
+    },
+    {
+      "id": "COMP-400a0c6e3380",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "<anonymous>.<locals>.t.contextMenuItems in public/ruffle/ruffle.js has cyclomatic complexity 15 (1 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "public/ruffle/ruffle.js",
+        "function": "<anonymous>.<locals>.t.contextMenuItems",
+        "line": 3678,
+        "endLine": 3678
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 15,
+        "nesting": 0,
+        "deepestLine": 3678,
+        "length": 1
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "public/ruffle/ruffle.js"
+        ],
+        "lines": [
+          3678,
+          3678
+        ],
+        "sha256": "7cc94b65ec0d2aeace17792ba0acfc2fb9d91c21248dd5f7c12fae032f247a47"
+      }
+    },
+    {
+      "id": "COMP-623a1e1068b2",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "<anonymous>.<locals>.t.ensureFreshInstance in public/ruffle/ruffle.js has cyclomatic complexity 29 (1 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "public/ruffle/ruffle.js",
+        "function": "<anonymous>.<locals>.t.ensureFreshInstance",
+        "line": 3678,
+        "endLine": 3678
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 25,
+          "nesting": 6
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 29,
+        "nesting": 3,
+        "deepestLine": 3678,
+        "length": 1
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "public/ruffle/ruffle.js"
+        ],
+        "lines": [
+          3678,
+          3678
+        ],
+        "sha256": "7cc94b65ec0d2aeace17792ba0acfc2fb9d91c21248dd5f7c12fae032f247a47"
+      }
+    },
+    {
+      "id": "COMP-1b0176a01c88",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "<anonymous>.<locals>.t.hasPrecedenceOver in public/ruffle/ruffle.js has cyclomatic complexity 49 (1 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "public/ruffle/ruffle.js",
+        "function": "<anonymous>.<locals>.t.hasPrecedenceOver",
+        "line": 3,
+        "endLine": 3
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 25,
+          "nesting": 6
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 49,
+        "nesting": 5,
+        "deepestLine": 3,
+        "length": 1
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "public/ruffle/ruffle.js"
+        ],
+        "lines": [
+          3,
+          3
+        ],
+        "sha256": "b9100e0f06738ce6bc75cdac587088d28103b6eb21839ea984451d57766875d9"
+      }
+    },
+    {
+      "id": "COMP-d3b09b51da18",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "<anonymous>.<locals>.t.isInterdictable in public/ruffle/ruffle.js has cyclomatic complexity 15 (1 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "public/ruffle/ruffle.js",
+        "function": "<anonymous>.<locals>.t.isInterdictable",
+        "line": 3718,
+        "endLine": 3718
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 15,
+        "nesting": 3,
+        "deepestLine": 3718,
+        "length": 1
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "public/ruffle/ruffle.js"
+        ],
+        "lines": [
+          3718,
+          3718
+        ],
+        "sha256": "402445ad8f9e0c7b71af004779c97ca19b573cefbabe13ee32bd5242d5dfe9be"
+      }
+    },
+    {
+      "id": "COMP-92df12ea1ffc",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "<anonymous>.<locals>.t.satisfiedBy in public/ruffle/ruffle.js has cyclomatic complexity 20 (1 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "public/ruffle/ruffle.js",
+        "function": "<anonymous>.<locals>.t.satisfiedBy",
+        "line": 3,
+        "endLine": 3
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 20,
+        "nesting": 2,
+        "deepestLine": 3,
+        "length": 1
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "public/ruffle/ruffle.js"
+        ],
+        "lines": [
+          3,
+          3
+        ],
+        "sha256": "b9100e0f06738ce6bc75cdac587088d28103b6eb21839ea984451d57766875d9"
+      }
+    },
+    {
+      "id": "COMP-9edabf97fa91",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "<anonymous>.<locals>.t.showContextMenu in public/ruffle/ruffle.js has cyclomatic complexity 24 (1 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "public/ruffle/ruffle.js",
+        "function": "<anonymous>.<locals>.t.showContextMenu",
+        "line": 3678,
+        "endLine": 3678
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 24,
+        "nesting": 3,
+        "deepestLine": 3678,
+        "length": 1
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "public/ruffle/ruffle.js"
+        ],
+        "lines": [
+          3678,
+          3678
+        ],
+        "sha256": "7cc94b65ec0d2aeace17792ba0acfc2fb9d91c21248dd5f7c12fae032f247a47"
+      }
+    },
+    {
+      "id": "COMP-19f43b0bd2f9",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "<anonymous>.<locals>.t.updateStyles in public/ruffle/ruffle.js has cyclomatic complexity 20 (1 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "public/ruffle/ruffle.js",
+        "function": "<anonymous>.<locals>.t.updateStyles",
+        "line": 3678,
+        "endLine": 3678
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 20,
+        "nesting": 3,
+        "deepestLine": 3678,
+        "length": 1
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "public/ruffle/ruffle.js"
+        ],
+        "lines": [
+          3678,
+          3678
+        ],
+        "sha256": "7cc94b65ec0d2aeace17792ba0acfc2fb9d91c21248dd5f7c12fae032f247a47"
+      }
+    },
+    {
+      "id": "COMP-10593607e5df",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "verifyFixtures in scripts/fixtures/verify.ts has cyclomatic complexity 25 (69 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "scripts/fixtures/verify.ts",
+        "function": "verifyFixtures",
+        "line": 36,
+        "endLine": 104
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 25,
+          "nesting": 6
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 25,
+        "nesting": 2,
+        "deepestLine": 44,
+        "length": 69
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "scripts/fixtures/verify.ts"
+        ],
+        "lines": [
+          36,
+          104
+        ],
+        "sha256": "7dc73b04de7e90edbdb6e06a611d6135c2e25465faf0cd638b9437ccab0fb652"
+      }
+    },
+    {
+      "id": "COMP-eb9ce167f366",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "buildPcx in scripts/fixtures/writers/pcx.ts has cyclomatic complexity 15 (69 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "scripts/fixtures/writers/pcx.ts",
+        "function": "buildPcx",
+        "line": 55,
+        "endLine": 123
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 15,
+        "nesting": 4,
+        "deepestLine": 103,
+        "length": 69
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "scripts/fixtures/writers/pcx.ts"
+        ],
+        "lines": [
+          55,
+          123
+        ],
+        "sha256": "16f8fc0cfcf13bd4db314cf154d961c2171b77d5309d3d63bef24a0271003fe9"
+      }
+    },
+    {
+      "id": "COMP-4842f0a83890",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "validateMorgueEntry in src/core/morgue.ts has cyclomatic complexity 16 (26 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "src/core/morgue.ts",
+        "function": "validateMorgueEntry",
+        "line": 37,
+        "endLine": 62
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 16,
+        "nesting": 1,
+        "deepestLine": 38,
+        "length": 26
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "src/core/morgue.ts"
+        ],
+        "lines": [
+          37,
+          62
+        ],
+        "sha256": "9dae57897a28318f5f29f7ab6b8301b73c5a99861844fa8f83fbc33b7597d696"
+      }
+    },
+    {
+      "id": "COMP-d4bf869a64b3",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "parseGrid in src/handlers/ansi/decode.ts has cyclomatic complexity 49 and nesting depth 6 (110 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "src/handlers/ansi/decode.ts",
+        "function": "parseGrid",
+        "line": 101,
+        "endLine": 210
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 25,
+          "nesting": 6
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 49,
+        "nesting": 6,
+        "deepestLine": 158,
+        "length": 110
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "src/handlers/ansi/decode.ts"
+        ],
+        "lines": [
+          101,
+          210
+        ],
+        "sha256": "fddf382737e42e6e8d913ae6c6a45e76d454483a1c30a83c68ae3becb51e52f5"
+      }
+    },
+    {
+      "id": "COMP-8c8910c543b1",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "parseSauce in src/handlers/ansi/sniff.ts has cyclomatic complexity 16 (37 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "src/handlers/ansi/sniff.ts",
+        "function": "parseSauce",
+        "line": 78,
+        "endLine": 114
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 16,
+        "nesting": 1,
+        "deepestLine": 80,
+        "length": 37
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "src/handlers/ansi/sniff.ts"
+        ],
+        "lines": [
+          78,
+          114
+        ],
+        "sha256": "5c2228314b223a97e52da90313f9a032224cca871c2fff2eed658feddd22a35e"
+      }
+    },
+    {
+      "id": "COMP-399477bfce1b",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "decodeSwf in src/handlers/flash/decode.ts has cyclomatic complexity 16 (55 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "src/handlers/flash/decode.ts",
+        "function": "decodeSwf",
+        "line": 124,
+        "endLine": 178
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 16,
+        "nesting": 2,
+        "deepestLine": 146,
+        "length": 55
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "src/handlers/flash/decode.ts"
+        ],
+        "lines": [
+          124,
+          178
+        ],
+        "sha256": "1de7d7eaf383aac28c9dcc0e106a8cb575d927f11e43f8da940c8941665ba8ed"
+      }
+    },
+    {
+      "id": "COMP-f9840c9f8303",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "decodeTga in src/handlers/images/decode.ts has cyclomatic complexity 19 and nesting depth 5 (122 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "src/handlers/images/decode.ts",
+        "function": "decodeTga",
+        "line": 262,
+        "endLine": 383
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 19,
+        "nesting": 5,
+        "deepestLine": 350,
+        "length": 122
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "src/handlers/images/decode.ts"
+        ],
+        "lines": [
+          262,
+          383
+        ],
+        "sha256": "45c697dea56197b2bff1a147dc41686fe921b376d190344b079c95eec2c4c2ef"
+      }
+    },
+    {
+      "id": "COMP-47b26832dff9",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "decodeTga.<locals>.writePixel in src/handlers/images/decode.ts has cyclomatic complexity 23 (41 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "src/handlers/images/decode.ts",
+        "function": "decodeTga.<locals>.writePixel",
+        "line": 274,
+        "endLine": 314
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 23,
+        "nesting": 2,
+        "deepestLine": 282,
+        "length": 41
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "src/handlers/images/decode.ts"
+        ],
+        "lines": [
+          274,
+          314
+        ],
+        "sha256": "47ee3adf0f8758ef18ae41738eb8e6296499a87155e177af33daec0141dd4b36"
+      }
+    },
+    {
+      "id": "COMP-e8376391094d",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "readPcxHeader in src/handlers/images/sniff.ts has cyclomatic complexity 15 (28 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "src/handlers/images/sniff.ts",
+        "function": "readPcxHeader",
+        "line": 77,
+        "endLine": 104
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 15,
+        "nesting": 1,
+        "deepestLine": 78,
+        "length": 28
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "src/handlers/images/sniff.ts"
+        ],
+        "lines": [
+          77,
+          104
+        ],
+        "sha256": "c9dc156ad246c7d2d60279829a94879cad17c03725c56ed381929941e8cfa578"
+      }
+    },
+    {
+      "id": "COMP-47c10414341b",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "readTgaHeader in src/handlers/images/sniff.ts has cyclomatic complexity 28 (39 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "src/handlers/images/sniff.ts",
+        "function": "readTgaHeader",
+        "line": 114,
+        "endLine": 152
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 25,
+          "nesting": 6
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 28,
+        "nesting": 1,
+        "deepestLine": 115,
+        "length": 39
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "src/handlers/images/sniff.ts"
+        ],
+        "lines": [
+          114,
+          152
+        ],
+        "sha256": "d1f970aa226df9bfec57185b7d732e8e4f42b72593fe370a97c3671c15336f36"
+      }
+    },
+    {
+      "id": "COMP-c3e67541653a",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "decodeDbf in src/handlers/spreadsheet/decode.ts has cyclomatic complexity 25 (94 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "src/handlers/spreadsheet/decode.ts",
+        "function": "decodeDbf",
+        "line": 155,
+        "endLine": 248
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 25,
+          "nesting": 6
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 25,
+        "nesting": 3,
+        "deepestLine": 215,
+        "length": 94
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "src/handlers/spreadsheet/decode.ts"
+        ],
+        "lines": [
+          155,
+          248
+        ],
+        "sha256": "6450da37cc3fb536520ad471d8b1cda2bac46794c35bff781574e5018c4172b8"
+      }
+    },
+    {
+      "id": "COMP-31d957e101fa",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "decodeMod in src/handlers/tracker/decode.ts has cyclomatic complexity 29 (226 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "src/handlers/tracker/decode.ts",
+        "function": "decodeMod",
+        "line": 203,
+        "endLine": 428
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 25,
+          "nesting": 6
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 29,
+        "nesting": 5,
+        "deepestLine": 381,
+        "length": 226
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "src/handlers/tracker/decode.ts"
+        ],
+        "lines": [
+          203,
+          428
+        ],
+        "sha256": "10fa03ec19b597f94c0babfc812f107b529e6cdd68e54d137a774d0da08e7ccf"
+      }
+    },
+    {
+      "id": "COMP-fdbd21922921",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "decodeMod.<locals>.applyRow in src/handlers/tracker/decode.ts has cyclomatic complexity 21 (67 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "src/handlers/tracker/decode.ts",
+        "function": "decodeMod.<locals>.applyRow",
+        "line": 220,
+        "endLine": 286
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 21,
+        "nesting": 4,
+        "deepestLine": 246,
+        "length": 67
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "src/handlers/tracker/decode.ts"
+        ],
+        "lines": [
+          220,
+          286
+        ],
+        "sha256": "7266a88f0b0dcedd60616ae36c7c57ac841e4fdb4a43c44d38bd01559af56cd2"
+      }
+    },
+    {
+      "id": "COMP-51d213b6be5a",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "parseMod in src/handlers/tracker/decode.ts has cyclomatic complexity 21 (82 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "src/handlers/tracker/decode.ts",
+        "function": "parseMod",
+        "line": 94,
+        "endLine": 175
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 21,
+        "nesting": 3,
+        "deepestLine": 139,
+        "length": 82
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "src/handlers/tracker/decode.ts"
+        ],
+        "lines": [
+          94,
+          175
+        ],
+        "sha256": "5bf11529878091608a270107a60277ada925183e2f8800ab4d8101ca8e6ff936"
+      }
+    },
+    {
+      "id": "COUP-813245a01161",
+      "code": "coupling/concentration",
+      "dimension": "coupling",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "public/ruffle/ruffle.js is 3719 lines long (threshold 1500). A file this size is hard to review and to find things in; whether to split it depends on what it is responsible for.",
+      "subject": {
+        "file": "public/ruffle/ruffle.js"
+      },
+      "evidence": {
+        "reasons": [
+          "file"
+        ],
+        "loc": 3719,
+        "module": "public-ruffle",
+        "threshold": {
+          "fileLines": 1500
+        }
+      },
+      "supportedFixes": [
+        "look for groups of functions that are used together and by the same callers; each group can become its own file",
+        "if the file is one cohesive unit (a generated-like table, one long algorithm), accept the finding with that reason"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "public/ruffle/ruffle.js"
+        ],
+        "sha256": "805af75c7e5bbc0a769d67599aa332aa7170119c8a74225724482ce7d721ac99"
+      }
+    },
+    {
+      "id": "COUP-7ba4c6f2e0cc",
+      "code": "coupling/cycle",
+      "dimension": "coupling",
+      "severity": "error",
+      "confidence": 1,
+      "message": "2 modules depend on each other at package level: src/core → src/handlers → src/core. See coupling/import-cycle for whether any file actually cycles.",
+      "subject": {
+        "modules": [
+          "src-core",
+          "src-handlers"
+        ]
+      },
+      "evidence": {
+        "kind": "eager",
+        "path": [
+          "src-core",
+          "src-handlers"
+        ],
+        "edges": [
+          {
+            "from": "src-core",
+            "to": "src-handlers",
+            "weight": 1,
+            "lazy": 0,
+            "deferred": false
+          },
+          {
+            "from": "src-handlers",
+            "to": "src-core",
+            "weight": 37,
+            "lazy": 0,
+            "deferred": false
+          }
+        ],
+        "closingLazyImports": [],
+        "imports": [
+          {
+            "file": "src/core/decode.worker.ts",
+            "line": 11,
+            "to": "src/handlers/index.ts"
+          },
+          {
+            "file": "src/handlers/ansi/View.tsx",
+            "line": 15,
+            "to": "src/core/types.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "src/handlers/ansi/canon.ts",
+            "line": 15,
+            "to": "src/core/hash.ts"
+          }
+        ],
+        "totalImports": 38,
+        "threshold": null
+      },
+      "supportedFixes": [
+        "move the shared piece both sides need into a new leaf module",
+        "invert one edge by passing the dependency in as a parameter",
+        "if one direction is a single import, check whether it is a convenience re-export that can be dropped"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "src/core/decode-runner.ts",
+          "src/core/decode.worker.ts",
+          "src/core/hash.ts",
+          "src/core/identify.ts",
+          "src/core/morgue-idb.ts",
+          "src/core/morgue.ts",
+          "src/core/probe.ts",
+          "src/core/registry.ts",
+          "src/core/report.ts",
+          "src/core/sanitise.ts",
+          "src/core/sniff-conformance.ts",
+          "src/core/types.ts",
+          "src/core/worker-client.ts",
+          "src/core/worker-messages.ts",
+          "src/handlers/ansi/View.tsx",
+          "src/handlers/ansi/canon.ts",
+          "src/handlers/ansi/decode.ts",
+          "src/handlers/ansi/exporters.ts",
+          "src/handlers/ansi/index.ts",
+          "src/handlers/ansi/sniff.ts",
+          "src/handlers/flash/View.tsx",
+          "src/handlers/flash/decode.ts",
+          "src/handlers/flash/exporters.ts",
+          "src/handlers/flash/index.ts",
+          "src/handlers/flash/sniff.ts",
+          "src/handlers/images/View.tsx",
+          "src/handlers/images/decode.ts",
+          "src/handlers/images/exporters.ts",
+          "src/handlers/images/index.ts",
+          "src/handlers/images/png.ts",
+          "src/handlers/images/sniff.ts",
+          "src/handlers/index.ts",
+          "src/handlers/spreadsheet/View.tsx",
+          "src/handlers/spreadsheet/canon.ts",
+          "src/handlers/spreadsheet/decode.ts",
+          "src/handlers/spreadsheet/exporters.ts",
+          "src/handlers/spreadsheet/index.ts",
+          "src/handlers/spreadsheet/sniff.ts",
+          "src/handlers/tracker/View.tsx",
+          "src/handlers/tracker/decode.ts",
+          "src/handlers/tracker/exporters.ts",
+          "src/handlers/tracker/index.ts",
+          "src/handlers/tracker/sniff.ts",
+          "src/handlers/tracker/wav.ts"
+        ],
+        "sha256": "9f58b2938c27cb0d9ec376530ae941f194d8ca8d5f2dd99823ebe9959dae1431"
+      }
+    },
+    {
+      "id": "COUP-5a8cbd5368ab",
+      "code": "coupling/internal-leak",
+      "dimension": "coupling",
+      "severity": "info",
+      "confidence": 1,
+      "message": "src/core has no entry file: 3 modules import 8 of its 14 files directly (49 imports).",
+      "subject": {
+        "module": "src-core"
+      },
+      "evidence": {
+        "entries": [],
+        "entrySource": "none",
+        "internalFiles": [
+          "src/core/hash.ts",
+          "src/core/identify.ts",
+          "src/core/morgue.ts",
+          "src/core/probe.ts",
+          "src/core/registry.ts",
+          "src/core/report.ts",
+          "src/core/types.ts",
+          "src/core/worker-client.ts"
+        ],
+        "moduleFiles": 14,
+        "consumers": [
+          "src",
+          "src-handlers",
+          "src-ui"
+        ],
+        "viaEntry": 0,
+        "totalImports": 49,
+        "files": [
+          "src/App.tsx",
+          "src/handlers/ansi/View.tsx",
+          "src/handlers/ansi/canon.ts",
+          "src/handlers/ansi/decode.ts",
+          "src/handlers/ansi/exporters.ts",
+          "src/handlers/ansi/index.ts",
+          "src/handlers/ansi/sniff.ts",
+          "src/handlers/flash/View.tsx",
+          "src/handlers/flash/decode.ts",
+          "src/handlers/flash/exporters.ts",
+          "src/handlers/flash/index.ts",
+          "src/handlers/flash/sniff.ts",
+          "src/handlers/images/View.tsx",
+          "src/handlers/images/decode.ts",
+          "src/handlers/images/exporters.ts",
+          "src/handlers/images/index.ts",
+          "src/handlers/images/sniff.ts",
+          "src/handlers/spreadsheet/View.tsx",
+          "src/handlers/spreadsheet/canon.ts",
+          "src/handlers/spreadsheet/decode.ts",
+          "src/handlers/spreadsheet/exporters.ts",
+          "src/handlers/spreadsheet/index.ts",
+          "src/handlers/spreadsheet/sniff.ts",
+          "src/handlers/tracker/View.tsx",
+          "src/handlers/tracker/decode.ts",
+          "src/handlers/tracker/exporters.ts",
+          "src/handlers/tracker/index.ts",
+          "src/handlers/tracker/sniff.ts",
+          "src/ui/Morgue/index.tsx",
+          "src/ui/flow/ViewerStage.tsx",
+          "src/ui/flow/intake.ts"
+        ],
+        "imports": [
+          {
+            "file": "src/App.tsx",
+            "line": 25,
+            "to": "src/core/worker-client.ts"
+          },
+          {
+            "file": "src/App.tsx",
+            "line": 26,
+            "to": "src/core/types.ts"
+          },
+          {
+            "file": "src/App.tsx",
+            "line": 27,
+            "to": "src/core/types.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "src/handlers/ansi/View.tsx",
+            "line": 15,
+            "to": "src/core/types.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "src/handlers/ansi/canon.ts",
+            "line": 15,
+            "to": "src/core/hash.ts"
+          },
+          {
+            "file": "src/handlers/ansi/decode.ts",
+            "line": 15,
+            "to": "src/core/types.ts"
+          },
+          {
+            "file": "src/handlers/ansi/decode.ts",
+            "line": 16,
+            "to": "src/core/types.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "src/handlers/ansi/exporters.ts",
+            "line": 17,
+            "to": "src/core/types.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "src/handlers/ansi/index.ts",
+            "line": 14,
+            "to": "src/core/registry.ts"
+          },
+          {
+            "file": "src/handlers/ansi/index.ts",
+            "line": 15,
+            "to": "src/core/types.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "src/handlers/ansi/sniff.ts",
+            "line": 13,
+            "to": "src/core/types.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "src/handlers/flash/View.tsx",
+            "line": 16,
+            "to": "src/core/types.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "src/handlers/flash/decode.ts",
+            "line": 14,
+            "to": "src/core/types.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "src/handlers/flash/decode.ts",
+            "line": 15,
+            "to": "src/core/types.ts"
+          },
+          {
+            "file": "src/handlers/flash/exporters.ts",
+            "line": 15,
+            "to": "src/core/types.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "src/handlers/flash/index.ts",
+            "line": 15,
+            "to": "src/core/registry.ts"
+          },
+          {
+            "file": "src/handlers/flash/index.ts",
+            "line": 16,
+            "to": "src/core/types.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "src/handlers/flash/sniff.ts",
+            "line": 13,
+            "to": "src/core/types.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "src/handlers/images/View.tsx",
+            "line": 16,
+            "to": "src/core/types.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "src/handlers/images/decode.ts",
+            "line": 18,
+            "to": "src/core/types.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "src/handlers/images/decode.ts",
+            "line": 19,
+            "to": "src/core/types.ts"
+          },
+          {
+            "file": "src/handlers/images/exporters.ts",
+            "line": 13,
+            "to": "src/core/types.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "src/handlers/images/index.ts",
+            "line": 15,
+            "to": "src/core/registry.ts"
+          },
+          {
+            "file": "src/handlers/images/index.ts",
+            "line": 16,
+            "to": "src/core/types.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "src/handlers/images/sniff.ts",
+            "line": 15,
+            "to": "src/core/types.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "src/handlers/spreadsheet/View.tsx",
+            "line": 15,
+            "to": "src/core/types.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "src/handlers/spreadsheet/canon.ts",
+            "line": 15,
+            "to": "src/core/hash.ts"
+          },
+          {
+            "file": "src/handlers/spreadsheet/decode.ts",
+            "line": 17,
+            "to": "src/core/types.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "src/handlers/spreadsheet/decode.ts",
+            "line": 18,
+            "to": "src/core/types.ts"
+          },
+          {
+            "file": "src/handlers/spreadsheet/exporters.ts",
+            "line": 14,
+            "to": "src/core/types.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "src/handlers/spreadsheet/index.ts",
+            "line": 14,
+            "to": "src/core/registry.ts"
+          },
+          {
+            "file": "src/handlers/spreadsheet/index.ts",
+            "line": 15,
+            "to": "src/core/types.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "src/handlers/spreadsheet/sniff.ts",
+            "line": 14,
+            "to": "src/core/types.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "src/handlers/tracker/View.tsx",
+            "line": 15,
+            "to": "src/core/types.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "src/handlers/tracker/decode.ts",
+            "line": 16,
+            "to": "src/core/types.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "src/handlers/tracker/decode.ts",
+            "line": 17,
+            "to": "src/core/types.ts"
+          },
+          {
+            "file": "src/handlers/tracker/exporters.ts",
+            "line": 14,
+            "to": "src/core/types.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "src/handlers/tracker/index.ts",
+            "line": 15,
+            "to": "src/core/registry.ts"
+          },
+          {
+            "file": "src/handlers/tracker/index.ts",
+            "line": 16,
+            "to": "src/core/types.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "src/handlers/tracker/sniff.ts",
+            "line": 15,
+            "to": "src/core/types.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "src/ui/Morgue/index.tsx",
+            "line": 15,
+            "to": "src/core/morgue.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "src/ui/flow/ViewerStage.tsx",
+            "line": 18,
+            "to": "src/core/types.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "src/ui/flow/ViewerStage.tsx",
+            "line": 19,
+            "to": "src/core/registry.ts"
+          },
+          {
+            "file": "src/ui/flow/ViewerStage.tsx",
+            "line": 20,
+            "to": "src/core/report.ts"
+          },
+          {
+            "file": "src/ui/flow/ViewerStage.tsx",
+            "line": 21,
+            "to": "src/core/hash.ts"
+          },
+          {
+            "file": "src/ui/flow/intake.ts",
+            "line": 16,
+            "to": "src/core/types.ts",
+            "typeOnly": true
+          },
+          {
+            "file": "src/ui/flow/intake.ts",
+            "line": 17,
+            "to": "src/core/probe.ts"
+          },
+          {
+            "file": "src/ui/flow/intake.ts",
+            "line": 18,
+            "to": "src/core/hash.ts"
+          },
+          {
+            "file": "src/ui/flow/intake.ts",
+            "line": 19,
+            "to": "src/core/identify.ts"
+          }
+        ],
+        "threshold": {
+          "minFiles": 3
+        }
+      },
+      "supportedFixes": [
+        "add an entry file to src/core that re-exports what other modules use, and import from it",
+        "if deep imports are the project convention, set rules.coupling.internalLeak.entries or ignore the rule in the analysis config"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "src/App.tsx",
+          "src/core/hash.ts",
+          "src/core/identify.ts",
+          "src/core/morgue.ts",
+          "src/core/probe.ts",
+          "src/core/registry.ts",
+          "src/core/report.ts",
+          "src/core/types.ts",
+          "src/core/worker-client.ts",
+          "src/handlers/ansi/View.tsx",
+          "src/handlers/ansi/canon.ts",
+          "src/handlers/ansi/decode.ts",
+          "src/handlers/ansi/exporters.ts",
+          "src/handlers/ansi/index.ts",
+          "src/handlers/ansi/sniff.ts",
+          "src/handlers/flash/View.tsx",
+          "src/handlers/flash/decode.ts",
+          "src/handlers/flash/exporters.ts",
+          "src/handlers/flash/index.ts",
+          "src/handlers/flash/sniff.ts",
+          "src/handlers/images/View.tsx",
+          "src/handlers/images/decode.ts",
+          "src/handlers/images/exporters.ts",
+          "src/handlers/images/index.ts",
+          "src/handlers/images/sniff.ts",
+          "src/handlers/spreadsheet/View.tsx",
+          "src/handlers/spreadsheet/canon.ts",
+          "src/handlers/spreadsheet/decode.ts",
+          "src/handlers/spreadsheet/exporters.ts",
+          "src/handlers/spreadsheet/index.ts",
+          "src/handlers/spreadsheet/sniff.ts",
+          "src/handlers/tracker/View.tsx",
+          "src/handlers/tracker/decode.ts",
+          "src/handlers/tracker/exporters.ts",
+          "src/handlers/tracker/index.ts",
+          "src/handlers/tracker/sniff.ts",
+          "src/ui/Morgue/index.tsx",
+          "src/ui/flow/ViewerStage.tsx",
+          "src/ui/flow/intake.ts"
+        ],
+        "sha256": "e2e4030907f8342146f9d9965f24df6caef420fe082ff542094f0d6d5b770011"
+      }
+    },
+    {
+      "id": "COUP-77eef1872265",
+      "code": "coupling/internal-leak",
+      "dimension": "coupling",
+      "severity": "info",
+      "confidence": 1,
+      "message": "src/ui has no entry file: 1 module imports 7 of its 10 files directly (7 imports).",
+      "subject": {
+        "module": "src-ui"
+      },
+      "evidence": {
+        "entries": [],
+        "entrySource": "none",
+        "internalFiles": [
+          "src/ui/Autopsy/index.tsx",
+          "src/ui/DropZone/index.tsx",
+          "src/ui/Onboarding/index.tsx",
+          "src/ui/Reanimate/index.tsx",
+          "src/ui/ViewerLayout/index.tsx",
+          "src/ui/flow/ViewerStage.tsx",
+          "src/ui/flow/intake.ts"
+        ],
+        "moduleFiles": 10,
+        "consumers": [
+          "src"
+        ],
+        "viaEntry": 0,
+        "totalImports": 7,
+        "files": [
+          "src/App.tsx"
+        ],
+        "imports": [
+          {
+            "file": "src/App.tsx",
+            "line": 18,
+            "to": "src/ui/ViewerLayout/index.tsx"
+          },
+          {
+            "file": "src/App.tsx",
+            "line": 19,
+            "to": "src/ui/Onboarding/index.tsx"
+          },
+          {
+            "file": "src/App.tsx",
+            "line": 20,
+            "to": "src/ui/DropZone/index.tsx"
+          },
+          {
+            "file": "src/App.tsx",
+            "line": 21,
+            "to": "src/ui/Autopsy/index.tsx"
+          },
+          {
+            "file": "src/App.tsx",
+            "line": 22,
+            "to": "src/ui/Reanimate/index.tsx"
+          },
+          {
+            "file": "src/App.tsx",
+            "line": 23,
+            "to": "src/ui/flow/ViewerStage.tsx"
+          },
+          {
+            "file": "src/App.tsx",
+            "line": 24,
+            "to": "src/ui/flow/intake.ts"
+          }
+        ],
+        "threshold": {
+          "minFiles": 3
+        }
+      },
+      "supportedFixes": [
+        "add an entry file to src/ui that re-exports what other modules use, and import from it",
+        "if deep imports are the project convention, set rules.coupling.internalLeak.entries or ignore the rule in the analysis config"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "src/App.tsx",
+          "src/ui/Autopsy/index.tsx",
+          "src/ui/DropZone/index.tsx",
+          "src/ui/Onboarding/index.tsx",
+          "src/ui/Reanimate/index.tsx",
+          "src/ui/ViewerLayout/index.tsx",
+          "src/ui/flow/ViewerStage.tsx",
+          "src/ui/flow/intake.ts"
+        ],
+        "sha256": "bc566232d4ec0a297ee23a512d26de7141e1f345c8b9f32f090b82e0304c20d5"
+      }
+    }
+  ]
+}

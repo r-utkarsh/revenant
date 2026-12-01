@@ -1,0 +1,79 @@
+/**
+ * @file        src/ui/flow/intake.ts
+ * @purpose     File intake pipeline: probes the chosen File, hashes it, identifies candidates
+ *              and picks a sensible default handler before the Autopsy is rendered.
+ * @layer       ui/flow (browser File I/O only; no network, no persistence)
+ * @keyFunctions
+ *   - intakeFile(file: File): Promise<Intake>
+ * @invariants  Bytes are read once, kept in memory only; oversized files reject before reading;
+ *              the chosen candidate is deterministic (auto-selected, else the only candidate).
+ * @security    Rejects >64 MB via core probeFile; filenames pass through core sanitiseFilename;
+ *              no network, no worker transfer happens here.
+ * @tests       src/ui/flow/intake.test.ts
+ * @spec        blueprint §12 (B1 shell wiring), core-identify REQ-3
+ */
+
+import type { FileProbe, SniffResult } from '../../core/types.ts';
+import { probeFile } from '../../core/probe.ts';
+import { sha256Hex } from '../../core/hash.ts';
+import { identify, type IdentifyResult } from '../../core/identify.ts';
+import '../../handlers/index.ts';
+
+export type Candidate = SniffResult & { handlerId: string };
+
+export interface ChosenFormat {
+  handlerId: string;
+  formatId: string;
+  confidence: number;
+  evidence: string[];
+}
+
+export interface Intake {
+  filename: string;
+  sizeBytes: number;
+  sha256: string;
+  probe: FileProbe;
+  bytes: Uint8Array;
+  candidates: Candidate[];
+  chosen: ChosenFormat | null;
+}
+
+function toChosen(candidate: Candidate): ChosenFormat {
+  return {
+    handlerId: candidate.handlerId,
+    formatId: candidate.formatId,
+    confidence: candidate.confidence,
+    evidence: candidate.evidence,
+  };
+}
+
+/** Picks a default candidate only when core identification auto-selected one (≥0.85, weak runner-up). */
+export function defaultChosen(result: IdentifyResult): ChosenFormat | null {
+  const { candidates, autoSelected } = result;
+  if (autoSelected === null) {
+    return null;
+  }
+  const match = candidates.find((c) => c.handlerId === autoSelected);
+  return match ? toChosen(match) : null;
+}
+
+/**
+ * Reads the file once into memory, builds the core probe, hashes the exact bytes and
+ * runs identification against the registered handlers.
+ */
+export async function intakeFile(file: File): Promise<Intake> {
+  const probe = await probeFile(file);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const sha256 = await sha256Hex(bytes);
+  const result = identify(probe);
+
+  return {
+    filename: probe.name,
+    sizeBytes: probe.size,
+    sha256,
+    probe,
+    bytes,
+    candidates: result.candidates,
+    chosen: defaultChosen(result),
+  };
+}

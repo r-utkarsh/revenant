@@ -16,3 +16,8 @@ export function getHandler(id: string): Handler | undefined {
 export function getAllHandlers(): Handler[] {
   return [...registry.values()];
 }
+
+/** Clears all registered handlers. For test isolation only. */
+export function reset(): void {
+  registry.clear();
+}

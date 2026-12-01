@@ -1,0 +1,23 @@
+ID;P
+P;PGeneral
+P;P0
+P;P0.00
+F;P0;DG0G8;M255
+B;Y4;X4;D0 0 700 180 700
+C;Y1;X1;K"NAME"
+C;Y1;X2;K"TITLE"
+C;Y1;X3;K"YEAR"
+C;Y1;X4;K"SCORE"
+C;Y2;X1;K"Ada Lovelace"
+C;Y2;X2;K"First Programmer"
+C;Y2;X3;K1843
+C;Y2;X4;K99.5
+C;Y3;X1;K"Grace Hopper"
+C;Y3;X2;K"Compiler Midwife"
+C;Y3;X3;K1952
+C;Y3;X4;K98
+C;Y4;X1;K"Alan Turing"
+C;Y4;X2;K"Machine Dreamer"
+C;Y4;X3;K1936
+C;Y4;X4;K97.5
+E

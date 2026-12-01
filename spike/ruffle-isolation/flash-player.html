@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Isolated Ruffle player</title>
+  <link rel="stylesheet" href="/harness/style.css">
+  <script src="/ruffle/ruffle.js" defer></script>
+  <script src="/harness/player.js" defer></script>
+</head>
+<body class="player-page">
+  <main>
+    <div id="player-host" aria-label="Ruffle player"></div>
+    <p id="player-status" role="status" aria-live="polite">Waiting for parent harness.</p>
+    <details><summary>loadedConfig</summary><pre id="loaded-config">Not loaded</pre></details>
+    <details><summary>Player errors and reports</summary><pre id="player-log"></pre></details>
+  </main>
+</body>
+</html>

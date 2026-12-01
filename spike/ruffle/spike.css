@@ -1,0 +1,65 @@
+:root {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  padding: 16px 20px 40px;
+  background: #07080a;
+  color: #e8e2d0;
+  font: 14px/1.5 "IBM Plex Mono", ui-monospace, monospace;
+}
+
+h1 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+code {
+  color: #7cffb2;
+}
+
+.meta {
+  margin: 0 0 10px;
+  color: #3a3f4b;
+}
+
+.verdict {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.verdict.pass {
+  color: #7cffb2;
+}
+
+.verdict.fail {
+  color: #ff6a3d;
+}
+
+.log {
+  margin: 0;
+  padding: 10px 12px;
+  background: #0e1116;
+  border: 1px solid #3a3f4b;
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+
+.stage {
+  width: 550px;
+  height: 400px;
+  margin-top: 14px;
+  background: #0e1116;
+  border: 1px solid #3a3f4b;
+}
+
+.stage > * {
+  width: 550px;
+  height: 400px;
+  display: block;
+}

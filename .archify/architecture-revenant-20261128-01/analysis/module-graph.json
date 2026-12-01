@@ -1,0 +1,487 @@
+{
+  "schema_version": 1,
+  "repository": {
+    "revision": null,
+    "baseRevision": "0949244e998f6b55976619a05ed46de6202b33a6",
+    "sourceKind": "working-tree",
+    "root": ".",
+    "url": "https://github.com/r-utkarsh/revenant.git",
+    "language": "ts",
+    "adapter": "typescript@5.9.3",
+    "adapterRevision": 30,
+    "snapshotId": "9a15e6f0d121550b0debaafcc4a1f79e0a8c66ac6c348473372d2de019685786"
+  },
+  "grouping": {
+    "depth": 2,
+    "packageBoundaries": true,
+    "groups": [],
+    "typescript": "nested-source-roots-v2"
+  },
+  "excluded": {
+    "roles": [
+      "generated",
+      "test"
+    ],
+    "files": 52
+  },
+  "modules": [
+    {
+      "id": "eslint-config",
+      "label": "eslint.config.js",
+      "path": "",
+      "files": 1,
+      "loc": 45,
+      "fanIn": 0,
+      "fanOut": 0,
+      "instability": null,
+      "entry": [
+        "eslint.config.js"
+      ]
+    },
+    {
+      "id": "postcss-config",
+      "label": "postcss.config.js",
+      "path": "",
+      "files": 1,
+      "loc": 6,
+      "fanIn": 0,
+      "fanOut": 0,
+      "instability": null,
+      "entry": [
+        "postcss.config.js"
+      ]
+    },
+    {
+      "id": "public-ruffle",
+      "label": "public/ruffle",
+      "path": "public/ruffle",
+      "files": 1,
+      "loc": 3719,
+      "fanIn": 0,
+      "fanOut": 0,
+      "instability": null,
+      "entry": [
+        "public/ruffle/ruffle.js"
+      ]
+    },
+    {
+      "id": "scripts",
+      "label": "scripts",
+      "path": "scripts",
+      "files": 1,
+      "loc": 38,
+      "fanIn": 0,
+      "fanOut": 0,
+      "instability": null,
+      "entry": [
+        "scripts/check-headers.js"
+      ]
+    },
+    {
+      "id": "scripts-fixtures",
+      "label": "scripts/fixtures",
+      "path": "scripts/fixtures",
+      "files": 12,
+      "loc": 1735,
+      "fanIn": 0,
+      "fanOut": 0,
+      "instability": null,
+      "entry": [
+        "scripts/fixtures/generate.ts",
+        "scripts/fixtures/lib.ts",
+        "scripts/fixtures/verify.ts"
+      ]
+    },
+    {
+      "id": "spike-ruffle",
+      "label": "spike/ruffle",
+      "path": "spike/ruffle",
+      "files": 1,
+      "loc": 79,
+      "fanIn": 0,
+      "fanOut": 0,
+      "instability": null,
+      "entry": [
+        "spike/ruffle/serve.mjs"
+      ]
+    },
+    {
+      "id": "src",
+      "label": "src",
+      "path": "src",
+      "files": 2,
+      "loc": 196,
+      "fanIn": 0,
+      "fanOut": 2,
+      "instability": 1,
+      "entry": [
+        "src/main.tsx",
+        "src/App.tsx"
+      ]
+    },
+    {
+      "id": "src-core",
+      "label": "src/core",
+      "path": "src/core",
+      "files": 14,
+      "loc": 1023,
+      "fanIn": 3,
+      "fanOut": 1,
+      "instability": 0.25,
+      "entry": [
+        "src/core/types.ts",
+        "src/core/registry.ts",
+        "src/core/hash.ts"
+      ]
+    },
+    {
+      "id": "src-handlers",
+      "label": "src/handlers",
+      "path": "src/handlers",
+      "files": 30,
+      "loc": 3655,
+      "fanIn": 2,
+      "fanOut": 1,
+      "instability": 0.333,
+      "entry": [
+        "src/handlers/index.ts",
+        "src/handlers/ansi/index.ts",
+        "src/handlers/flash/index.ts"
+      ]
+    },
+    {
+      "id": "src-state",
+      "label": "src/state",
+      "path": "src/state",
+      "files": 1,
+      "loc": 10,
+      "fanIn": 0,
+      "fanOut": 0,
+      "instability": null,
+      "entry": [
+        "src/state/store.ts"
+      ]
+    },
+    {
+      "id": "src-ui",
+      "label": "src/ui",
+      "path": "src/ui",
+      "files": 10,
+      "loc": 877,
+      "fanIn": 1,
+      "fanOut": 2,
+      "instability": 0.667,
+      "entry": [
+        "src/ui/Autopsy/index.tsx",
+        "src/ui/DropZone/index.tsx",
+        "src/ui/Onboarding/index.tsx"
+      ]
+    },
+    {
+      "id": "tailwind-config",
+      "label": "tailwind.config.ts",
+      "path": "",
+      "files": 1,
+      "loc": 24,
+      "fanIn": 0,
+      "fanOut": 0,
+      "instability": null,
+      "entry": [
+        "tailwind.config.ts"
+      ]
+    },
+    {
+      "id": "tools-revenant-bytes-mcp-src",
+      "label": "tools/revenant-bytes-mcp/src",
+      "path": "tools/revenant-bytes-mcp/src",
+      "files": 1,
+      "loc": 292,
+      "fanIn": 0,
+      "fanOut": 0,
+      "instability": null,
+      "entry": [
+        "tools/revenant-bytes-mcp/src/index.ts"
+      ]
+    },
+    {
+      "id": "vite-config",
+      "label": "vite.config.ts",
+      "path": "",
+      "files": 1,
+      "loc": 24,
+      "fanIn": 0,
+      "fanOut": 0,
+      "instability": null,
+      "entry": [
+        "vite.config.ts"
+      ]
+    }
+  ],
+  "fileModules": {
+    "eslint.config.js": "eslint-config",
+    "postcss.config.js": "postcss-config",
+    "public/ruffle/ruffle.js": "public-ruffle",
+    "scripts/check-headers.js": "scripts",
+    "scripts/fixtures/generate.ts": "scripts-fixtures",
+    "scripts/fixtures/lib.ts": "scripts-fixtures",
+    "scripts/fixtures/verify.ts": "scripts-fixtures",
+    "scripts/fixtures/writers/ansi.ts": "scripts-fixtures",
+    "scripts/fixtures/writers/dbf.ts": "scripts-fixtures",
+    "scripts/fixtures/writers/mod.ts": "scripts-fixtures",
+    "scripts/fixtures/writers/pcx.ts": "scripts-fixtures",
+    "scripts/fixtures/writers/pixels.ts": "scripts-fixtures",
+    "scripts/fixtures/writers/sauce.ts": "scripts-fixtures",
+    "scripts/fixtures/writers/swf.ts": "scripts-fixtures",
+    "scripts/fixtures/writers/sylk.ts": "scripts-fixtures",
+    "scripts/fixtures/writers/tga.ts": "scripts-fixtures",
+    "spike/ruffle/serve.mjs": "spike-ruffle",
+    "src/App.tsx": "src",
+    "src/core/decode-runner.ts": "src-core",
+    "src/core/decode.worker.ts": "src-core",
+    "src/core/hash.ts": "src-core",
+    "src/core/identify.ts": "src-core",
+    "src/core/morgue-idb.ts": "src-core",
+    "src/core/morgue.ts": "src-core",
+    "src/core/probe.ts": "src-core",
+    "src/core/registry.ts": "src-core",
+    "src/core/report.ts": "src-core",
+    "src/core/sanitise.ts": "src-core",
+    "src/core/sniff-conformance.ts": "src-core",
+    "src/core/types.ts": "src-core",
+    "src/core/worker-client.ts": "src-core",
+    "src/core/worker-messages.ts": "src-core",
+    "src/handlers/ansi/View.tsx": "src-handlers",
+    "src/handlers/ansi/canon.ts": "src-handlers",
+    "src/handlers/ansi/decode.ts": "src-handlers",
+    "src/handlers/ansi/exporters.ts": "src-handlers",
+    "src/handlers/ansi/index.ts": "src-handlers",
+    "src/handlers/ansi/sniff.ts": "src-handlers",
+    "src/handlers/flash/View.tsx": "src-handlers",
+    "src/handlers/flash/decode.ts": "src-handlers",
+    "src/handlers/flash/exporters.ts": "src-handlers",
+    "src/handlers/flash/index.ts": "src-handlers",
+    "src/handlers/flash/sniff.ts": "src-handlers",
+    "src/handlers/images/View.tsx": "src-handlers",
+    "src/handlers/images/decode.ts": "src-handlers",
+    "src/handlers/images/exporters.ts": "src-handlers",
+    "src/handlers/images/index.ts": "src-handlers",
+    "src/handlers/images/png.ts": "src-handlers",
+    "src/handlers/images/sniff.ts": "src-handlers",
+    "src/handlers/index.ts": "src-handlers",
+    "src/handlers/spreadsheet/View.tsx": "src-handlers",
+    "src/handlers/spreadsheet/canon.ts": "src-handlers",
+    "src/handlers/spreadsheet/decode.ts": "src-handlers",
+    "src/handlers/spreadsheet/exporters.ts": "src-handlers",
+    "src/handlers/spreadsheet/index.ts": "src-handlers",
+    "src/handlers/spreadsheet/sniff.ts": "src-handlers",
+    "src/handlers/tracker/View.tsx": "src-handlers",
+    "src/handlers/tracker/decode.ts": "src-handlers",
+    "src/handlers/tracker/exporters.ts": "src-handlers",
+    "src/handlers/tracker/index.ts": "src-handlers",
+    "src/handlers/tracker/sniff.ts": "src-handlers",
+    "src/handlers/tracker/wav.ts": "src-handlers",
+    "src/main.tsx": "src",
+    "src/state/store.ts": "src-state",
+    "src/ui/Autopsy/index.tsx": "src-ui",
+    "src/ui/DropZone/index.tsx": "src-ui",
+    "src/ui/Gallery/index.tsx": "src-ui",
+    "src/ui/Morgue/index.tsx": "src-ui",
+    "src/ui/Onboarding/index.tsx": "src-ui",
+    "src/ui/Reanimate/index.tsx": "src-ui",
+    "src/ui/ToeTag/index.tsx": "src-ui",
+    "src/ui/ViewerLayout/index.tsx": "src-ui",
+    "src/ui/flow/ViewerStage.tsx": "src-ui",
+    "src/ui/flow/intake.ts": "src-ui",
+    "tailwind.config.ts": "tailwind-config",
+    "tools/revenant-bytes-mcp/src/index.ts": "tools-revenant-bytes-mcp-src",
+    "vite.config.ts": "vite-config"
+  },
+  "edges": [
+    {
+      "from": "src",
+      "to": "src-core",
+      "weight": 3,
+      "kinds": {
+        "eager": 2,
+        "static": 3,
+        "typeOnly": 1
+      },
+      "evidence": [
+        {
+          "file": "src/App.tsx",
+          "line": 25,
+          "to": "src/core/worker-client.ts"
+        },
+        {
+          "file": "src/App.tsx",
+          "line": 26,
+          "to": "src/core/types.ts"
+        },
+        {
+          "file": "src/App.tsx",
+          "line": 27,
+          "to": "src/core/types.ts",
+          "typeOnly": true
+        }
+      ]
+    },
+    {
+      "from": "src",
+      "to": "src-ui",
+      "weight": 7,
+      "kinds": {
+        "eager": 7,
+        "static": 7
+      },
+      "evidence": [
+        {
+          "file": "src/App.tsx",
+          "line": 18,
+          "to": "src/ui/ViewerLayout/index.tsx"
+        },
+        {
+          "file": "src/App.tsx",
+          "line": 19,
+          "to": "src/ui/Onboarding/index.tsx"
+        },
+        {
+          "file": "src/App.tsx",
+          "line": 20,
+          "to": "src/ui/DropZone/index.tsx"
+        },
+        {
+          "file": "src/App.tsx",
+          "line": 21,
+          "to": "src/ui/Autopsy/index.tsx"
+        },
+        {
+          "file": "src/App.tsx",
+          "line": 22,
+          "to": "src/ui/Reanimate/index.tsx"
+        }
+      ]
+    },
+    {
+      "from": "src-core",
+      "to": "src-handlers",
+      "weight": 1,
+      "kinds": {
+        "eager": 1,
+        "static": 1
+      },
+      "evidence": [
+        {
+          "file": "src/core/decode.worker.ts",
+          "line": 11,
+          "to": "src/handlers/index.ts"
+        }
+      ]
+    },
+    {
+      "from": "src-handlers",
+      "to": "src-core",
+      "weight": 37,
+      "kinds": {
+        "eager": 12,
+        "static": 37,
+        "typeOnly": 25
+      },
+      "evidence": [
+        {
+          "file": "src/handlers/ansi/View.tsx",
+          "line": 15,
+          "to": "src/core/types.ts",
+          "typeOnly": true
+        },
+        {
+          "file": "src/handlers/ansi/canon.ts",
+          "line": 15,
+          "to": "src/core/hash.ts"
+        },
+        {
+          "file": "src/handlers/ansi/decode.ts",
+          "line": 15,
+          "to": "src/core/types.ts"
+        },
+        {
+          "file": "src/handlers/ansi/decode.ts",
+          "line": 16,
+          "to": "src/core/types.ts",
+          "typeOnly": true
+        },
+        {
+          "file": "src/handlers/ansi/exporters.ts",
+          "line": 17,
+          "to": "src/core/types.ts",
+          "typeOnly": true
+        }
+      ]
+    },
+    {
+      "from": "src-ui",
+      "to": "src-core",
+      "weight": 9,
+      "kinds": {
+        "eager": 6,
+        "static": 9,
+        "typeOnly": 3
+      },
+      "evidence": [
+        {
+          "file": "src/ui/Morgue/index.tsx",
+          "line": 15,
+          "to": "src/core/morgue.ts",
+          "typeOnly": true
+        },
+        {
+          "file": "src/ui/flow/ViewerStage.tsx",
+          "line": 18,
+          "to": "src/core/types.ts",
+          "typeOnly": true
+        },
+        {
+          "file": "src/ui/flow/ViewerStage.tsx",
+          "line": 19,
+          "to": "src/core/registry.ts"
+        },
+        {
+          "file": "src/ui/flow/ViewerStage.tsx",
+          "line": 20,
+          "to": "src/core/report.ts"
+        },
+        {
+          "file": "src/ui/flow/ViewerStage.tsx",
+          "line": 21,
+          "to": "src/core/hash.ts"
+        }
+      ]
+    },
+    {
+      "from": "src-ui",
+      "to": "src-handlers",
+      "weight": 2,
+      "kinds": {
+        "eager": 2,
+        "static": 2
+      },
+      "evidence": [
+        {
+          "file": "src/ui/flow/ViewerStage.tsx",
+          "line": 22,
+          "to": "src/handlers/index.ts"
+        },
+        {
+          "file": "src/ui/flow/intake.ts",
+          "line": 20,
+          "to": "src/handlers/index.ts"
+        }
+      ]
+    }
+  ],
+  "unresolved": {
+    "external": 183,
+    "outside": 0,
+    "unknown": 1,
+    "opaque": 1
+  }
+}

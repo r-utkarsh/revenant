@@ -3,7 +3,7 @@
   "hooks": [
     {
       "name": "green-before-task",
-      "trigger": "PreTaskExecution",
+      "trigger": "PreTaskExec",
       "action": { "type": "command", "command": "npm run typecheck && npm test" }
     }
   ]

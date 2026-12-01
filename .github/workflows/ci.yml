@@ -11,17 +11,21 @@ permissions:
 
 jobs:
   ci:
-    name: Lint, Typecheck, Test, Build, Audit
+    name: Lint, Typecheck, Test, Build, Audit (Node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ['20', '24']
 
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
-      - name: Set up Node 24
+      - name: Set up Node ${{ matrix.node-version }}
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: '24'
+          node-version: ${{ matrix.node-version }}
           cache: 'npm'
 
       - name: Install dependencies
@@ -36,22 +40,20 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Verify fixtures
+        run: npm run fixtures:verify
+
       - name: Build
         run: npm run build
 
-      - name: Audit (high and critical, production deps only)
-        # --omit=dev gates on production-reachable findings only.
-        # Accepted dev-only findings are documented in docs/SECURITY.md.
-        run: npm audit --audit-level=high --omit=dev
-
-      - name: Audit (all deps, informational)
-        # Runs the full audit so dev-only findings stay visible in CI logs.
-        # continue-on-error so this never blocks a merge on its own.
+      - name: Audit (high and critical, all dependencies)
         run: npm audit --audit-level=high
-        continue-on-error: true
 
-      - name: Check CSP headers unchanged
+      - name: Check deploy headers unchanged
         run: node scripts/check-headers.js
+
+      - name: Check vendored Ruffle hashes
+        run: node scripts/check-vendor.js
 
   secrets:
     name: Secret scan

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=24"
+    "node": "^20.19.0 || >=22.12.0"
   },
   "workspaces": [
     "tools/*"
@@ -17,8 +17,13 @@
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
     "test:handlers": "vitest run --passWithNoTests src/handlers",
-    "lint": "eslint src",
-    "check-headers": "node scripts/check-headers.js"
+    "lint": "eslint src api server",
+    "check-headers": "node scripts/check-headers.js",
+    "check-vendor": "node scripts/check-vendor.js",
+    "serve:dist": "node scripts/serve-dist.mjs",
+    "e2e": "node scripts/e2e-browser.mjs",
+    "fixtures:build": "tsx scripts/fixtures/generate.ts",
+    "fixtures:verify": "tsx scripts/fixtures/verify.ts"
   },
   "overrides": {
     "tinypool": "2.2.0"
@@ -26,13 +31,14 @@
   "dependencies": {
     "react": "18.3.1",
     "react-dom": "18.3.1",
+    "zod": "4.6.7",
     "zustand": "4.5.7"
   },
   "devDependencies": {
     "@types/react": "18.3.31",
     "@types/react-dom": "18.3.7",
-    "@vitejs/plugin-react": "4.7.0",
-    "@vitest/coverage-v8": "2.1.9",
+    "@vitejs/plugin-react": "5.2.0",
+    "@vitest/coverage-v8": "4.1.12",
     "autoprefixer": "10.7.0",
     "eslint": "9.39.5",
     "eslint-plugin-no-unsanitized": "4.1.5",
@@ -42,9 +48,10 @@
     "jsdom": "24.1.3",
     "postcss": "8.5.33",
     "tailwindcss": "3.4.19",
+    "tsx": "4.23.15",
     "typescript": "5.9.3",
     "typescript-eslint": "8.73.0",
-    "vite": "5.4.21",
-    "vitest": "2.1.9"
+    "vite": "7.3.8",
+    "vitest": "4.1.12"
   }
 }

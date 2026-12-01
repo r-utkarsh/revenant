@@ -1,5 +1,132 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Revenant fixture manifest. Every file in fixtures/ must have an entry here.",
-  "fixtures": []
+  "description": "Revenant fixture manifest. Every file in fixtures/ must have an entry here. Built by scripts/fixtures/generate.ts; checked by scripts/fixtures/verify.ts.",
+  "fixtures": [
+    {
+      "path": "fixtures/ansi/bbs-art.ans",
+      "formatId": "ansi",
+      "source": "self-made by scripts/fixtures/generate.ts (no third-party content)",
+      "licence": "self-made by the project; MIT (see LICENSE)",
+      "sha256": "1df6cb9f9f8281b04499d07d93dbfb4248ffeb3136bca7390bae0dd79842d794",
+      "verifiedBy": "generator-only",
+      "notes": "80x13 logon screen; CP437 box drawing and blocks; blink/iCE row; ESC[K; SAUCE v00 with title/author/group; EOF marker before SAUCE."
+    },
+    {
+      "path": "fixtures/ansi/dialup-menu.ans",
+      "formatId": "ansi",
+      "source": "self-made by scripts/fixtures/generate.ts (no third-party content)",
+      "licence": "self-made by the project; MIT (see LICENSE)",
+      "sha256": "45d430878780a274bff5d4a493c78a299c48952e9939322b2b1ab5af187ffd8e",
+      "verifiedBy": "generator-only",
+      "notes": "80x11 menu; background SGR colours; cursor addressing; ESC[s/ESC[u save-restore; ESC[K. No SAUCE record."
+    },
+    {
+      "path": "fixtures/flash/hello-cws.swf",
+      "formatId": "swf",
+      "source": "self-made by scripts/fixtures/generate.ts (no third-party content)",
+      "licence": "self-made by the project; MIT (see LICENSE)",
+      "sha256": "1f943d390d8be662a12ed9ac704898a898bdfc6b9d404498e07c2d405baaab1f",
+      "verifiedBy": "generator-only",
+      "notes": "Same movie as hello-fws.swf, zlib-compressed behind the CWS signature."
+    },
+    {
+      "path": "fixtures/flash/hello-fws.swf",
+      "formatId": "swf",
+      "source": "self-made by scripts/fixtures/generate.ts (no third-party content)",
+      "licence": "self-made by the project; MIT (see LICENSE)",
+      "sha256": "5df213b5d246c5840bf609b1de96e27902a7134080052e0a079bc32a03ee5a8e",
+      "verifiedBy": "generator-only",
+      "notes": "Uncompressed FWS, SWF v6, 550x400 at 24fps, 2 frames: DefineShape rectangle with a solid phosphor fill, placed at (100,100) then moved to (150,125)."
+    },
+    {
+      "path": "fixtures/images/bones-4bit.pcx",
+      "formatId": "pcx",
+      "source": "self-made by scripts/fixtures/generate.ts (no third-party content)",
+      "licence": "self-made by the project; MIT (see LICENSE)",
+      "sha256": "0940913dad91690b16b3a58b0539c3871b63184a1b0256ec29c597e914387987",
+      "verifiedBy": "generator-only",
+      "notes": "48x32, 4bpp, 1 plane, RLE, 16-colour EGA palette in the 128-byte header."
+    },
+    {
+      "path": "fixtures/images/bones-8bit.pcx",
+      "formatId": "pcx",
+      "source": "self-made by scripts/fixtures/generate.ts (no third-party content)",
+      "licence": "self-made by the project; MIT (see LICENSE)",
+      "sha256": "ab30ed4d1b3d5d8675b83235df821f24330e90baef3e9af0243c691b31c1a8e2",
+      "verifiedBy": "independent:Pillow 12.2.0",
+      "notes": "64x48, 8bpp, 1 plane, RLE, 256-colour palette in the 0x0C trailer. Crypt motif."
+    },
+    {
+      "path": "fixtures/images/bones-paletted.tga",
+      "formatId": "tga",
+      "source": "self-made by scripts/fixtures/generate.ts (no third-party content)",
+      "licence": "self-made by the project; MIT (see LICENSE)",
+      "sha256": "2983e59447642b84ff3b36a4d0fdcab74b4399d184f4d98c6f1ff597aab60d7e",
+      "verifiedBy": "independent:Pillow 12.2.0",
+      "notes": "48x32, type 1 colour-mapped, 8bpp indices, 256-entry 24bpp colour map, top-left origin."
+    },
+    {
+      "path": "fixtures/images/bones-raw.tga",
+      "formatId": "tga",
+      "source": "self-made by scripts/fixtures/generate.ts (no third-party content)",
+      "licence": "self-made by the project; MIT (see LICENSE)",
+      "sha256": "64555d035c8c1c0a29f315f26888fccd02074ab46c5e177b5b53d2f83d514ad4",
+      "verifiedBy": "independent:Pillow 12.2.0",
+      "notes": "64x48, type 2 uncompressed true colour, 24bpp, top-left origin, TRUEVISION-XFILE footer."
+    },
+    {
+      "path": "fixtures/images/bones-rle.tga",
+      "formatId": "tga",
+      "source": "self-made by scripts/fixtures/generate.ts (no third-party content)",
+      "licence": "self-made by the project; MIT (see LICENSE)",
+      "sha256": "b934f876eb856a7ba2a7acfa873480d134b7eddb44b94bc84691b94b7cfbd943",
+      "verifiedBy": "independent:Pillow 12.2.0",
+      "notes": "48x48, type 10 RLE true colour, 24bpp, bottom-left origin (row order flipped on disk)."
+    },
+    {
+      "path": "fixtures/spreadsheet/dos-names.dbf",
+      "formatId": "dbf",
+      "source": "self-made by scripts/fixtures/generate.ts (no third-party content)",
+      "licence": "self-made by the project; MIT (see LICENSE)",
+      "sha256": "390e0d463324a508acc79f707fcce27e18838c695f22b19e2961947ecb2fb54a",
+      "verifiedBy": "generator-only",
+      "notes": "dBASE III, CP437 language driver, one NAME field containing 0x82 (e-acute) for codepage tests."
+    },
+    {
+      "path": "fixtures/spreadsheet/vendors.dbf",
+      "formatId": "dbf",
+      "source": "self-made by scripts/fixtures/generate.ts (no third-party content)",
+      "licence": "self-made by the project; MIT (see LICENSE)",
+      "sha256": "0a3c4d65a439fd39686c1f5d11d3efe0a9dc45429d41e0875c110adfd80663af",
+      "verifiedBy": "generator-only",
+      "notes": "dBASE III, 4 fields (C/N), 3 records, CP1252 language driver, 0x1A EOF. Golden rows: Ada Lovelace / Grace Hopper / Alan Turing."
+    },
+    {
+      "path": "fixtures/spreadsheet/vendors.slk",
+      "formatId": "slk",
+      "source": "self-made by scripts/fixtures/generate.ts (no third-party content)",
+      "licence": "self-made by the project; MIT (see LICENSE)",
+      "sha256": "47f5b09b13e83686563a7f00fe42c64b71f77fe99c65dda6bab70cd4360d42c5",
+      "verifiedBy": "generator-only",
+      "notes": "SYLK text: ID;P header, 4x4 grid (NAME/TITLE/YEAR/SCORE plus three rows), CRLF line endings, E terminator."
+    },
+    {
+      "path": "fixtures/tracker/greetings.mod",
+      "formatId": "mod",
+      "source": "self-made by scripts/fixtures/generate.ts (no third-party content)",
+      "licence": "self-made by the project; MIT (see LICENSE)",
+      "sha256": "9e640def3a7e407a1243dcc806b6ccf07d83d278d1180ba0526ad324aa73c5b0",
+      "verifiedBy": "independent:libopenmpt via FFmpeg 8.1.1",
+      "notes": "Two-pattern module whose sample names carry a BBS message (metadata and scroller test); 2 samples, 3 orders (0,1,0)."
+    },
+    {
+      "path": "fixtures/tracker/jingle.mod",
+      "formatId": "mod",
+      "source": "self-made by scripts/fixtures/generate.ts (no third-party content)",
+      "licence": "self-made by the project; MIT (see LICENSE)",
+      "sha256": "0167edcf6d2a5cb3ea06afce4390ceecc4c07e82b2e7ab9e5f9d725fab273abc",
+      "verifiedBy": "independent:libopenmpt via FFmpeg 8.1.1",
+      "notes": "31-sample 4-channel ProTracker module: 1 pattern, C-2/E-2/G-2/C-3 notes on a looped square sample, speed 6, M.K. signature at offset 1080."
+    }
+  ]
 }
