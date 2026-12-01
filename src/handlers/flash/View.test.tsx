@@ -91,6 +91,8 @@ describe('FlashView sandbox', () => {
     const frame = container.querySelector('iframe');
     expect(frame?.getAttribute('sandbox')).toBe('allow-scripts');
     expect(frame?.getAttribute('src')).toBe(SANDBOX_URL);
+    // Autoplay is delegated so the one click in the app also starts audio; nothing else is allowed.
+    expect(frame?.getAttribute('allow')).toBe('autoplay');
     expect(document.querySelector('script[src*="ruffle"]')).toBeNull();
   });
 

@@ -9,7 +9,8 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { decodeDbf, decodeSlk } from './decode.ts';
+import { cellText, decodeDbf, decodeSlk, type Cell } from './decode.ts';
+import { toCsv } from './exporters.ts';
 import { RevenantError } from '../../core/types.ts';
 import type { DecodeContext } from '../../core/types.ts';
 
@@ -123,7 +124,7 @@ describe('spreadsheet decode (dbf)', () => {
 /** Minimal dBASE III file built in the test: header, descriptors, 0x0D, records, 0x1A. */
 function makeDbf(
   driver: number,
-  fields: { name: string; type: string; length: number }[],
+  fields: { name: string; type: string; length: number; decimals?: number }[],
   records: (string | number[])[][],
 ): Uint8Array {
   const headerSize = 32 + 32 * fields.length + 1;
@@ -140,6 +141,7 @@ function makeDbf(
     for (let c = 0; c < f.name.length; c += 1) out[at + c] = f.name.charCodeAt(c);
     out[at + 11] = f.type.charCodeAt(0);
     out[at + 16] = f.length;
+    out[at + 17] = f.decimals ?? 0;
   });
   out[headerSize - 1] = 0x0d;
   records.forEach((record, r) => {
@@ -159,6 +161,35 @@ function makeDbf(
 
 describe('spreadsheet decode (dbf field types and code pages)', () => {
   const NAME = { name: 'NAME', type: 'C', length: 12 };
+
+  it('keeps the declared decimals of N fields (0.50, 1234.50) in the view text and CSV', async () => {
+    const dbf = makeDbf(
+      0x00,
+      [NAME, { name: 'PRICE', type: 'N', length: 8, decimals: 2 }, { name: 'QTY', type: 'N', length: 4 }],
+      [
+        ['Modem', '    0.50', '   3'],
+        ['Terminal', ' 1234.50', '  12'],
+        ['Negative', '   -2.00', '  -1'],
+      ],
+    );
+    const decoded = await decodeDbf(dbf, makeCtx('prices.dbf'));
+    const price = cellOf(decoded.payload.cells, 2, 2) as Cell;
+    expect(price.value).toBe(0.5);
+    expect(cellText(price)).toBe('0.50');
+    expect(cellText(cellOf(decoded.payload.cells, 3, 2) as Cell)).toBe('1234.50');
+    expect(cellText(cellOf(decoded.payload.cells, 4, 2) as Cell)).toBe('-2.00');
+    // A field without decimals keeps the plain number and gets no text.
+    expect((cellOf(decoded.payload.cells, 2, 3) as Cell).text).toBeUndefined();
+    expect(toCsv(decoded).split('\n')).toEqual(['NAME,PRICE,QTY', 'Modem,0.50,3', 'Terminal,1234.50,12', 'Negative,-2.00,-1']);
+  });
+
+  it('ignores a decimal count that does not fit the field', async () => {
+    const dbf = makeDbf(0x00, [{ name: 'N', type: 'N', length: 3, decimals: 200 }], [['  7']]);
+    const decoded = await decodeDbf(dbf, makeCtx('odd.dbf'));
+    const cell = cellOf(decoded.payload.cells, 2, 1) as Cell;
+    expect(cell.value).toBe(7);
+    expect(cellText(cell)).toBe('7');
+  });
 
   it('shows logical fields as true/false and dates as YYYY-MM-DD', async () => {
     const dbf = makeDbf(

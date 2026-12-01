@@ -27,6 +27,11 @@
     showSwfDownload: false,
     contextMenu: 'rightClickOnly',
     splashScreen: false,
+    // The user already clicked "Click to reanimate" in the app, so start the movie without Ruffle's own
+    // play button. The frame is allowed autoplay (allow="autoplay"); a browser that still blocks audio
+    // gets Ruffle's unmute overlay, and the movie plays muted until it is clicked.
+    autoplay: 'on',
+    unmuteOverlay: 'visible',
     logLevel: 'error',
   };
   // Smallest valid movie (17 bytes): "FWS", version 6, length 17, empty stage RECT, 12 fps,

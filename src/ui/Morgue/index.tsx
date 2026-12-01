@@ -182,8 +182,8 @@ export function MorgueDrawer({ open, entries, onClose, onClear, now }: MorgueDra
 
         <div className="flex flex-col gap-3.5 border-t border-grave p-5">
           <p className="text-xs text-ash">
-            Stored in this browser only (IndexedDB). Metadata: name, size, hash and format. Never the file itself. The
-            newest 50 are shown.
+            Stored in this browser only (IndexedDB). Metadata: name, size, hash and format. Never the file itself. Only the
+            newest 50 are kept; older ones are deleted.
           </p>
           <button type="button" className="btn btn-danger" disabled={entries.length === 0} onClick={onClear}>
             Clear the Morgue

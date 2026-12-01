@@ -10,7 +10,8 @@
  *              never for payload.bodyStatus 'corrupt'. "Playing" is shown only after the sandbox
  *              reports the movie loaded. Each play creates a fresh frame; a failed or old frame is
  *              removed with its listener.
- * @security    iframe sandbox="allow-scripts" only (opaque origin, no navigation or popups). SWF bytes
+ * @security    iframe sandbox="allow-scripts" only (opaque origin, no navigation or popups), allow="autoplay"
+ *              so the one user click also starts audio. SWF bytes
  *              go by postMessage; replies are accepted only from that frame's window, with origin
  *              "null" and an exact schema. The frame locks connect-src to 'none' before the SWF runs.
  * @tests       src/handlers/flash/View.test.tsx
@@ -59,7 +60,7 @@ export const FLASH_MESSAGES = {
     'The SWF header was read, but the movie body is truncated, so this movie cannot be played. You can still export the original SWF and the preservation report.',
   loading: 'Starting the sandboxed player…',
   playing:
-    'The player started. The movie plays in a sandboxed frame with networking, scripting and URL opening disabled. If the frame shows a play button, press it.',
+    'The player started. The movie plays in a sandboxed frame with networking, scripting and URL opening disabled. If a speaker icon shows over it, this browser blocked sound: click the movie to unmute.',
   unavailable:
     'The Flash player could not start in this browser, so nothing is playing. This is a player or browser problem, not a problem with the file. You can still export the original SWF.',
   error:
@@ -83,6 +84,9 @@ export function FlashView({ decoded }: FlashViewProps): React.ReactElement {
     frame.setAttribute('sandbox', 'allow-scripts');
     frame.setAttribute('title', 'Sandboxed Flash player');
     frame.setAttribute('referrerpolicy', 'no-referrer');
+    // The click on "Click to reanimate" happens in this document. Delegating the autoplay permission
+    // lets the frame's audio start from that click, so Ruffle does not ask for a second one.
+    frame.setAttribute('allow', 'autoplay');
     frame.src = SANDBOX_URL;
     frame.className = 'block h-full w-full border-0';
 

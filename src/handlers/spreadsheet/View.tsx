@@ -4,7 +4,7 @@
  *              cell cursor moved with the arrow keys, and the current cell shown in the status line.
  * @layer       handler (React for the DOM view only; decode stays pure)
  * @keyFunctions
- *   - toMatrix(grid: Grid): (string | number)[][]
+ *   - toMatrix(grid: Grid): ViewCell[][]
  *   - columnName(index: number): string
  *   - SpreadsheetView(props): ReactElement
  * @invariants  Deterministic row/column order; missing cells render empty; no network, no file I/O.
@@ -16,33 +16,37 @@
 
 import React, { useState } from 'react';
 import type { Decoded, FormatInfo } from '../../core/types.ts';
-import type { Grid } from './decode.ts';
+import type { Cell, Grid } from './decode.ts';
+import { cellText } from './decode.ts';
 
 /** Rendering more DOM cells than this freezes the tab; the full grid stays available as CSV. */
 export const VIEW_MAX_ROWS = 500;
 export const VIEW_MAX_COLS = 64;
 
-export function toMatrix(grid: Grid, maxRows = Infinity, maxCols = Infinity): (string | number)[][] {
+/** Grid cell for display; null where the sheet has no cell. */
+export type ViewCell = Pick<Cell, 'value' | 'text'> | null;
+
+export function toMatrix(grid: Grid, maxRows = Infinity, maxCols = Infinity): ViewCell[][] {
   const { cells } = grid;
   if (cells.length === 0) {
     return [];
   }
 
-  const map = new Map<string, string | number>();
+  const map = new Map<string, Cell>();
   let maxRow = 0;
   let maxCol = 0;
   for (const cell of cells) {
     if (cell.row > maxRows || cell.col > maxCols) continue;
-    map.set(`${cell.row}:${cell.col}`, cell.value);
+    map.set(`${cell.row}:${cell.col}`, cell);
     maxRow = Math.max(maxRow, cell.row);
     maxCol = Math.max(maxCol, cell.col);
   }
 
-  const matrix: (string | number)[][] = [];
+  const matrix: ViewCell[][] = [];
   for (let row = 1; row <= maxRow; row += 1) {
-    const values: (string | number)[] = [];
+    const values: ViewCell[] = [];
     for (let col = 1; col <= maxCol; col += 1) {
-      values.push(map.get(`${row}:${col}`) ?? '');
+      values.push(map.get(`${row}:${col}`) ?? null);
     }
     matrix.push(values);
   }
@@ -89,16 +93,16 @@ export function SpreadsheetView({ decoded }: SpreadsheetViewProps): React.ReactE
     }));
   };
 
-  const current = matrix[cursor.row]?.[cursor.col] ?? '';
+  const current = matrix[cursor.row]?.[cursor.col] ?? null;
   const address = `${columnName(cursor.col)}${cursor.row + 1}`;
-  const shown = typeof current === 'number' ? String(current) : `"${current}"`;
+  const shown = current === null ? '' : typeof current.value === 'number' ? cellText(current) : `"${current.value}"`;
 
   return (
     <div className="flex w-full flex-col gap-3">
       <div className="term border border-grave bg-black text-[22px] text-phosphor">
         <div className="flex justify-between gap-3 border-b border-lotus-rule px-3 py-1">
           <span aria-live="polite" className="truncate">
-            {rows === 0 ? 'No cells' : `${address}: ${current === '' ? '' : shown}`}
+            {rows === 0 ? 'No cells' : `${address}: ${shown}`}
           </span>
           <span className="bg-phosphor px-2.5 text-bg">READY</span>
         </div>
@@ -134,11 +138,11 @@ export function SpreadsheetView({ decoded }: SpreadsheetViewProps): React.ReactE
                         <td
                           key={colIndex}
                           onClick={() => setCursor({ row: rowIndex, col: colIndex })}
-                          className={`whitespace-nowrap border border-lotus-rule px-3 py-0.5 ${typeof value === 'number' ? 'text-right' : ''} ${
+                          className={`whitespace-nowrap border border-lotus-rule px-3 py-0.5 ${typeof value?.value === 'number' ? 'text-right' : ''} ${
                             isCursor ? 'bg-phosphor text-bg' : ''
                           }`}
                         >
-                          {String(value)}
+                          {value === null ? '' : cellText(value)}
                         </td>
                       );
                     })}

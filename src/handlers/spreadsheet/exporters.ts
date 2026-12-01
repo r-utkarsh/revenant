@@ -12,13 +12,14 @@
  */
 
 import type { Decoded, Exporter } from '../../core/types.ts';
-import type { Grid } from './decode.ts';
+import type { Cell, Grid } from './decode.ts';
+import { cellText } from './decode.ts';
 
 /** Cells that a spreadsheet would treat as a formula (contract rule 8). */
 const FORMULA_TRIGGER = /^[=+\-@\t\r]/;
 
-function csvCell(value: string | number): string {
-  let text = String(value);
+function csvCell(value: string | number, display: string): string {
+  let text = display;
   // Neutralise formula injection in text cells; real numbers (including negatives) stay numeric.
   if (typeof value === 'string' && FORMULA_TRIGGER.test(text)) {
     text = `'${text}`;
@@ -35,11 +36,11 @@ export function toCsv(decoded: Decoded<Grid>): string {
     return '';
   }
 
-  const map = new Map<string, string | number>();
+  const map = new Map<string, Cell>();
   let maxRow = 0;
   let maxCol = 0;
   for (const cell of cells) {
-    map.set(`${cell.row}:${cell.col}`, cell.value);
+    map.set(`${cell.row}:${cell.col}`, cell);
     maxRow = Math.max(maxRow, cell.row);
     maxCol = Math.max(maxCol, cell.col);
   }
@@ -48,8 +49,8 @@ export function toCsv(decoded: Decoded<Grid>): string {
   for (let row = 1; row <= maxRow; row += 1) {
     const values: string[] = [];
     for (let col = 1; col <= maxCol; col += 1) {
-      const value = map.get(`${row}:${col}`);
-      values.push(value === undefined ? '' : csvCell(value));
+      const cell = map.get(`${row}:${col}`);
+      values.push(cell === undefined ? '' : csvCell(cell.value, cellText(cell)));
     }
     lines.push(values.join(','));
   }

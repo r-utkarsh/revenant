@@ -65,7 +65,9 @@ const chrome = spawn(chromePath, [
   '--headless', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run',
   '--no-default-browser-check', '--disable-extensions', '--disable-background-networking',
   '--disable-component-update', '--disable-sync', '--no-pings', '--force-device-scale-factor=1',
-  '--window-size=1280,1600', '--autoplay-policy=no-user-gesture-required', 'about:blank',
+  // Chrome's shipped default autoplay policy, stated explicitly so a headless default cannot hide
+  // a second play button (the bug where Ruffle waited for its own click after ours).
+  '--window-size=1280,1600', '--autoplay-policy=document-user-activation-required', 'about:blank',
 ], { stdio: 'ignore' });
 
 let wsUrl = null;
@@ -283,6 +285,18 @@ function record(name, ok, detail) {
 
 await send('Page.navigate', { url: `${ORIGIN}/` }, page);
 await waitFor(() => evaluate("document.readyState === 'complete' && !!document.querySelector('button')"), 15000, 'app load');
+// 0. The welcome hero fits common desktop windows: no vertical or horizontal scroll, Begin visible.
+for (const [width, height] of [[1280, 720], [1366, 768], [1440, 760], [1536, 730], [1920, 1080], [2560, 1440]]) {
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, page);
+  await sleep(300);
+  const fit = await evaluate(`(() => { const d = document.documentElement;
+    const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Begin');
+    const r = b ? b.getBoundingClientRect() : null;
+    return { scrollH: d.scrollHeight, innerH: innerHeight, scrollW: d.scrollWidth, innerW: innerWidth, beginBottom: r ? Math.round(r.bottom) : null }; })()`);
+  record(`hero fits ${width}x${height} without scrolling`, fit.scrollH <= fit.innerH && fit.scrollW <= fit.innerW && fit.beginBottom !== null && fit.beginBottom <= fit.innerH, fit);
+}
+await send('Emulation.clearDeviceMetricsOverride', {}, page);
+await sleep(300);
 // Onboarding: press Next until Begin, then Begin.
 for (let i = 0; i < 10; i++) {
   if (await clickButton('Begin')) break;
@@ -359,16 +373,32 @@ for (const f of fixtures) {
   }
 }
 
-/** Resurrects a SWF and starts the sandboxed player; returns the frame rect. */
+/** Clicks a button with trusted mouse input (a script click carries no user activation). */
+async function clickButtonTrusted(text) {
+  // The viewer's reveal (a clip-path wipe) is not hit-testable until it ends, for people too.
+  await evaluate('Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))).then(() => true)');
+  const at = await evaluate(`(() => {
+    const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === ${JSON.stringify(text)} && !x.disabled);
+    if (!b) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  if (!at) return false;
+  await clickAt(at.x, at.y);
+  return true;
+}
+
+/**
+ * Resurrects a SWF and starts the sandboxed player with one trusted click; returns the frame rect and
+ * whether Ruffle still showed its own play button (it should not: one click is enough).
+ */
 async function playSwf(absPath) {
   await resurrect(absPath);
-  await waitFor(() => clickButton('Click to reanimate'), 5000, 'reanimate button');
+  await waitFor(() => clickButtonTrusted('Click to reanimate'), 5000, 'reanimate button');
   const fr = await waitFor(() => frameRect(), 5000, 'sandbox iframe');
   await waitFor(() => sandboxEval("!!document.querySelector('ruffle-player')"), 15000, 'ruffle player in sandbox');
   await waitFor(async () => /The player started|could not start|could not play/.test(await textOnPage()), 25000, 'sandbox status');
-  await sleep(500);
-  await pressPlayIfShown();
-  return fr;
+  await sleep(1000);
+  const secondPlayButton = await pressPlayIfShown();
+  return { ...fr, secondPlayButton };
 }
 
 /** Waits for the next finished download after `from` and returns it with its bytes. */
@@ -406,6 +436,23 @@ try {
   await backToDrop();
 } catch (e) { record('note', false, e.message); }
 
+// 1a2. Morgue limit: with 60 older records seeded into the real IndexedDB, one more resurrection
+// leaves exactly 50, the new one among them and the oldest gone.
+try {
+  await evaluate(`new Promise((res, rej) => { const r = indexedDB.open('revenant-morgue');
+    r.onsuccess = () => { const tx = r.result.transaction('entries', 'readwrite'); const st = tx.objectStore('entries');
+      for (let i = 0; i < 60; i++) st.put({ id: 'seed-' + i, name: 'seed-' + i + '.bin', size: 1, sha256: '0'.repeat(64), formatId: 'pcx', timestamp: 1000 + i });
+      tx.oncomplete = () => res(true); tx.onerror = () => rej(tx.error); };
+    r.onerror = () => rej(r.error); })`);
+  await resurrect(resolve(root, 'fixtures/images/bones-4bit.pcx'));
+  await backToDrop();
+  const ids = await evaluate(`new Promise((res) => { const r = indexedDB.open('revenant-morgue');
+    r.onsuccess = () => { const q = r.result.transaction('entries', 'readonly').objectStore('entries').getAll();
+      q.onsuccess = () => res(q.result.map((e) => e.name)); }; })`);
+  const header = await evaluate("[...document.querySelectorAll('button')].find((x) => x.textContent.startsWith('Morgue · '))?.textContent ?? ''");
+  record('morgue prunes to the newest 50 in IndexedDB', ids.length === 50 && ids.includes('bones-4bit.pcx') && !ids.includes('seed-0.bin') && header === 'Morgue · 50', { stored: ids.length, header, hasNew: ids.includes('bones-4bit.pcx'), oldestGone: !ids.includes('seed-0.bin') });
+} catch (e) { record('morgue prunes to 50', false, e.message); await recover(); }
+
 // 1b. Morgue: resurrections are listed (metadata only, real IndexedDB) and Clear empties it.
 try {
   // The drop page lists the newest five; the header's Morgue drawer lists them all.
@@ -429,7 +476,8 @@ try {
 // Ruffle shows no "Something went wrong" panel, and the app shows the sandbox notice (and no alert).
 for (const f of ['flash/hello-fws.swf', 'flash/hello-cws.swf']) {
   try {
-    await playSwf(resolve(root, 'fixtures', f));
+    const { secondPlayButton } = await playSwf(resolve(root, 'fixtures', f));
+    record(`one click plays ${f} (no second Ruffle play button)`, !secondPlayButton);
     await sleep(1000);
     const state = await sandboxPlayerState();
     const status = await viewerStatus();

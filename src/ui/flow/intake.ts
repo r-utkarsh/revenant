@@ -14,6 +14,7 @@
  */
 
 import type { FileProbe, SniffResult } from '../../core/types.ts';
+import { RevenantError } from '../../core/types.ts';
 import { probeFile } from '../../core/probe.ts';
 import { sha256Hex } from '../../core/hash.ts';
 import { identify, type IdentifyResult } from '../../core/identify.ts';
@@ -57,15 +58,27 @@ export function defaultChosen(result: IdentifyResult): ChosenFormat | null {
   return match ? toChosen(match) : null;
 }
 
+/** A 0-byte file has nothing to identify or resurrect, so intake refuses it before the Autopsy. */
+export class EmptyFileError extends RevenantError {
+  constructor() {
+    super('UNSUPPORTED', 'the file is empty (0 bytes)');
+    this.name = 'EmptyFileError';
+  }
+}
+
 /**
  * Reads the file once into memory, builds the core probe, hashes the exact bytes and
  * runs identification against the registered handlers. `onStep(n)` reports n finished steps
  * (1 = probed, 2 = hashed, 3 = identified) for the drop zone's reading state.
+ * Throws EmptyFileError for a 0-byte file and RevenantError('TOO_LARGE') above 64 MB.
  */
 export async function intakeFile(file: File, onStep?: (done: number) => void): Promise<Intake> {
+  if (file.size === 0) throw new EmptyFileError();
   const probe = await probeFile(file);
   onStep?.(1);
   const bytes = new Uint8Array(await file.arrayBuffer());
+  // The size is checked again on the bytes actually read (a File can change after it was picked).
+  if (bytes.length === 0) throw new EmptyFileError();
   const sha256 = await sha256Hex(bytes);
   onStep?.(2);
   const result = identify(probe);

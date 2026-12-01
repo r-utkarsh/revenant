@@ -81,4 +81,19 @@ describe('SpreadsheetView', () => {
     expect(columnName(26)).toBe('AA');
     expect(columnName(701)).toBe('ZZ');
   });
+
+  it('shows a DBF number with its stored decimals in the cell and the status line', async () => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    const decoded: Decoded<Grid> = {
+      ...DECODED,
+      payload: { rows: 1, cols: 1, cells: [{ row: 1, col: 1, value: 1234.5, type: 'n', text: '1234.50' }] },
+    };
+    await act(async () => {
+      root = createRoot(container);
+      root.render(<SpreadsheetView decoded={decoded} format={FORMAT} />);
+    });
+    expect(container.querySelector('td')?.textContent).toBe('1234.50');
+    expect(container.textContent).toContain('A1: 1234.50');
+  });
 });

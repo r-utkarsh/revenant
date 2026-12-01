@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { validateMorgueEntry, InMemoryMorgue, type MorgueEntry } from './morgue.ts';
+import { validateMorgueEntry, InMemoryMorgue, idsToPrune, MORGUE_LIMIT, type MorgueEntry } from './morgue.ts';
 
 function makeEntry(overrides: Partial<MorgueEntry> = {}): MorgueEntry {
   return {
@@ -122,5 +122,31 @@ describe('InMemoryMorgue', () => {
     const list = await morgue.list();
     expect(list).toHaveLength(1);
     expect(list[0].name).toBe('new.swf');
+  });
+});
+
+
+describe('Morgue limit (MORGUE_LIMIT = 50)', () => {
+  it('keeps only the newest 50 entries after 60 adds', async () => {
+    const morgue = new InMemoryMorgue();
+    for (let i = 1; i <= 60; i += 1) await morgue.add(makeEntry({ id: `e${i}`, timestamp: 1_000 + i }));
+    const list = await morgue.list();
+    expect(MORGUE_LIMIT).toBe(50);
+    expect(list).toHaveLength(50);
+    expect(list.map((e) => e.id)).not.toContain('e10');
+    expect(list.map((e) => e.id)).toContain('e11');
+    expect(list.map((e) => e.id)).toContain('e60');
+  });
+
+  it('always keeps the entry just added, even with an older clock', async () => {
+    const records = Array.from({ length: 50 }, (_, i) => makeEntry({ id: `n${i}`, timestamp: 10_000 + i }));
+    const added = makeEntry({ id: 'late', timestamp: 1 });
+    const drop = idsToPrune([...records, added], 'late');
+    expect(drop).toEqual(['n0']);
+  });
+
+  it('drops invalid records (tampered storage) and never more than needed', () => {
+    const records = [makeEntry({ id: 'ok', timestamp: 5 }), { id: 'bad', name: 'x', bytes: [1, 2] }, 'garbage', null];
+    expect(idsToPrune(records, 'ok')).toEqual(['bad']);
   });
 });

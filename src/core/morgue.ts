@@ -6,6 +6,7 @@
  *   - validateMorgueEntry(obj): MorgueEntry
  *   - InMemoryMorgue: MorgueStore implementation for tests
  * @invariants  Entries store metadata only (id, name, size, sha256, formatId, timestamp); never file bytes.
+ *              At most MORGUE_LIMIT (50) entries are kept: add() prunes the oldest.
  * @security    Names are re-sanitised on read; invalid records are silently dropped.
  * @tests       src/core/morgue.test.ts
  * @spec        §6, §9 (REQ-9)
@@ -60,6 +61,28 @@ export function validateMorgueEntry(obj: unknown): MorgueEntry | null {
   };
 }
 
+/** The Morgue keeps only this many entries; add() deletes the oldest beyond it. */
+export const MORGUE_LIMIT = 50;
+
+/**
+ * Ids to delete so at most `limit` entries remain: newest first by timestamp, the just-added id always
+ * kept, invalid records (no usable id or timestamp) always dropped. Pure; used by every store.
+ */
+export function idsToPrune(records: readonly unknown[], keepId: string, limit = MORGUE_LIMIT): (string | number)[] {
+  const valid: { id: string; timestamp: number }[] = [];
+  const invalid: (string | number)[] = [];
+  for (const record of records) {
+    const entry = validateMorgueEntry(record);
+    if (entry) valid.push(entry);
+    else if (record !== null && typeof record === 'object') {
+      const id = (record as { id?: unknown }).id;
+      if (typeof id === 'string' || typeof id === 'number') invalid.push(id);
+    }
+  }
+  valid.sort((a, b) => Number(b.id === keepId) - Number(a.id === keepId) || b.timestamp - a.timestamp);
+  return [...invalid, ...valid.slice(Math.max(0, limit)).map((e) => e.id)];
+}
+
 /** In-memory MorgueStore implementation. Used in tests; no IndexedDB needed. */
 export class InMemoryMorgue implements MorgueStore {
   private entries: MorgueEntry[] = [];
@@ -71,6 +94,8 @@ export class InMemoryMorgue implements MorgueStore {
     } else {
       this.entries.push({ ...entry });
     }
+    const drop = new Set(idsToPrune(this.entries, entry.id));
+    if (drop.size > 0) this.entries = this.entries.filter((e) => !drop.has(e.id));
   }
 
   async list(): Promise<MorgueEntry[]> {

@@ -90,7 +90,7 @@ describe('MorgueDrawer', () => {
     expect(dialog?.getAttribute('aria-label')).toBe('Morgue');
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Close the Morgue');
     expect(dialog?.textContent).toContain('Just now');
-    expect(dialog?.textContent).toContain('Never the file itself. The newest 50 are shown.');
+    expect(dialog?.textContent).toContain('Never the file itself. Only the newest 50 are kept; older ones are deleted.');
     await act(async () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     });

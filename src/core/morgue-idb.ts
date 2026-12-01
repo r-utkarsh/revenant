@@ -11,7 +11,7 @@
  */
 
 import type { MorgueEntry, MorgueStore } from './morgue.ts';
-import { validateMorgueEntry } from './morgue.ts';
+import { idsToPrune, MORGUE_LIMIT, validateMorgueEntry } from './morgue.ts';
 
 const DB_NAME = 'revenant-morgue';
 const STORE_NAME = 'entries';
@@ -63,7 +63,13 @@ export class IndexedDbMorgue implements MorgueStore {
     };
     return new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).put(record);
+      const store = tx.objectStore(STORE_NAME);
+      store.put(record);
+      // Same transaction: the put and the prune commit together, so the store never exceeds the limit.
+      const all = store.getAll();
+      all.onsuccess = () => {
+        for (const id of idsToPrune(all.result, record.id, MORGUE_LIMIT)) store.delete(id);
+      };
       // Resolve on commit: quota errors surface as a transaction abort, not a request error.
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);

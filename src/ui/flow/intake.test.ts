@@ -9,7 +9,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { intakeFile } from './intake.ts';
+import { EmptyFileError, intakeFile } from './intake.ts';
 import { RevenantError } from '../../core/types.ts';
 
 // jsdom 24 does not implement Blob.prototype.arrayBuffer(). Patch it once so
@@ -79,5 +79,13 @@ describe('intakeFile', () => {
     const fake = { size: 65 * 1024 * 1024, name: 'huge.ans' } as File;
     await expect(intakeFile(fake)).rejects.toMatchObject({ code: 'TOO_LARGE' });
     await expect(intakeFile(fake)).rejects.toBeInstanceOf(RevenantError);
+  });
+
+  it('rejects a 0-byte file at intake, before probing or hashing', async () => {
+    const steps: number[] = [];
+    const promise = intakeFile(new File([], 'empty.ans'), (n) => steps.push(n));
+    await expect(promise).rejects.toBeInstanceOf(EmptyFileError);
+    await expect(promise).rejects.toBeInstanceOf(RevenantError);
+    expect(steps).toEqual([]);
   });
 });

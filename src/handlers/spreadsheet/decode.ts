@@ -28,7 +28,17 @@ export interface Cell {
   col: number;
   value: string | number;
   type: 's' | 'n';
+  /** Number as the file formats it (DBF N/F with a decimal count, e.g. "0.50"); views and CSV show this. */
+  text?: string;
 }
+
+/** Display text of a cell: the stored formatting when the file has one, else the plain value. */
+export function cellText(cell: Pick<Cell, 'value' | 'text'>): string {
+  return cell.text ?? String(cell.value);
+}
+
+/** dBASE allows at most 15 decimal places in a numeric field. */
+const DBF_MAX_DECIMALS = 15;
 
 export interface Grid {
   rows: number;
@@ -247,6 +257,8 @@ interface DbfField {
   name: string;
   type: string;
   length: number;
+  /** Decimal count (descriptor byte 17) for N/F fields; 0 otherwise or when out of range. */
+  decimals: number;
 }
 
 const DBF_VERSION_DBASE_III = 0x03;
@@ -286,7 +298,9 @@ export async function decodeDbf(bytes: Uint8Array, ctx: DecodeContext): Promise<
     if (length > 0) {
       const name = decodeDbfText(bytes.subarray(pos, pos + 11), text).trim() || `FIELD${fields.length + 1}`;
       const type = String.fromCharCode(bytes[pos + 11] ?? 0);
-      fields.push({ name, type, length });
+      const rawDecimals = bytes[pos + 17] ?? 0;
+      const decimals = rawDecimals > 0 && rawDecimals <= DBF_MAX_DECIMALS && rawDecimals < length ? rawDecimals : 0;
+      fields.push({ name, type, length, decimals });
     }
     pos += 32;
   }
@@ -337,8 +351,11 @@ export async function decodeDbf(bytes: Uint8Array, ctx: DecodeContext): Promise<
         }
         const isNumeric = field.type === 'N' || field.type === 'F';
         const num = Number(value);
-        if (isNumeric && !Number.isNaN(num)) {
-          cells.push({ row: record + 2, col: index + 1, value: num, type: 'n' });
+        if (isNumeric && Number.isFinite(num)) {
+          const cell: Cell = { row: record + 2, col: index + 1, value: num, type: 'n' };
+          // Keep the declared decimals (N 8,2 stores "0.50"); toFixed gives a plain, sign-only numeral.
+          if (field.decimals > 0) cell.text = num.toFixed(field.decimals);
+          cells.push(cell);
         } else if (field.type === 'L') {
           const logical = dbfLogical(value);
           if (logical !== null) cells.push({ row: record + 2, col: index + 1, value: logical, type: 's' });

@@ -15,6 +15,8 @@ import { resolve } from 'node:path';
 import App, { type AppProps } from './App.tsx';
 import { decodeSlk } from './handlers/spreadsheet/decode.ts';
 import { RevenantError } from './core/types.ts';
+import { InMemoryMorgue } from './core/morgue.ts';
+import { createExhibitCounter } from './ui/flow/exhibit-counter.ts';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -205,6 +207,38 @@ describe('App', () => {
     await click(container.querySelector('button[aria-label="Exhume bbs-art.ans"]'));
     await waitFor(() => container.querySelector('main[aria-label="Autopsy"]') !== null, 'autopsy');
     expect(container.textContent).toContain('afd6a96e…');
+  });
+
+  it('rejects a 0-byte file at intake instead of opening the Autopsy', async () => {
+    await renderApp({ exhibits: createExhibitCounter(null) });
+    await begin();
+    await dropFile(new File([], 'empty.ans'));
+    expect(container.querySelector('main[aria-label="Autopsy"]')).toBeNull();
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      'That file is empty (0 bytes). There is nothing to identify or resurrect.',
+    );
+    expect(button('Try another file')).toBeTruthy();
+  });
+
+  it('numbers exhibits 001, 002 independent of the Morgue: no 051 cap, no repeat after Clear', async () => {
+    const morgue = new InMemoryMorgue();
+    for (let i = 0; i < 60; i += 1) {
+      await morgue.add({ id: `old-${i}`, name: `old-${i}.bin`, size: 1, sha256: '0'.repeat(64), formatId: 'pcx', timestamp: 1000 + i });
+    }
+    await renderApp({ morgue, exhibits: createExhibitCounter(null) });
+    await begin();
+    await waitFor(() => button('Morgue · 50') !== undefined, 'pruned morgue');
+    await dropFile(fixture('ansi/bbs-art.ans'));
+    expect(container.textContent).toContain('Exhibit 001');
+    await click(button('Exhume another'));
+    await click(button('Morgue · 50'));
+    await click(button('Clear the Morgue'));
+    await waitFor(() => button('Morgue · 0') !== undefined, 'cleared morgue');
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+    await dropFile(fixture('ansi/bbs-art.ans'));
+    expect(container.textContent).toContain('Exhibit 002');
   });
 
   it('opens the Morgue drawer from the header and closes it with Escape', async () => {

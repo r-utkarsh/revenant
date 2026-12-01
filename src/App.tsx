@@ -18,7 +18,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ViewerLayout, type ShellStage } from './ui/ViewerLayout/index.tsx';
 import { Morgue, MorgueDrawer } from './ui/Morgue/index.tsx';
 import { createMorgueStore, toMorgueEntry } from './ui/flow/morgue-store.ts';
-import type { MorgueEntry, MorgueStore } from './core/morgue.ts';
+import { createExhibitCounter, type ExhibitCounter } from './ui/flow/exhibit-counter.ts';
+import { MORGUE_LIMIT, type MorgueEntry, type MorgueStore } from './core/morgue.ts';
 import { Onboarding } from './ui/Onboarding/index.tsx';
 import { DropZone, type DropStatus } from './ui/DropZone/index.tsx';
 import { Gallery } from './ui/Gallery/index.tsx';
@@ -26,7 +27,7 @@ import { sampleFile } from './ui/Gallery/samples.ts';
 import { Autopsy, type AutopsyCandidate, type FormatOption } from './ui/Autopsy/index.tsx';
 import { Reanimate } from './ui/Reanimate/index.tsx';
 import { ViewerStage } from './ui/flow/ViewerStage.tsx';
-import { intakeFile, type ChosenFormat, type Intake } from './ui/flow/intake.ts';
+import { EmptyFileError, intakeFile, type ChosenFormat, type Intake } from './ui/flow/intake.ts';
 import { decodeInWorker } from './core/worker-client.ts';
 import { getAllHandlers, getHandler } from './core/registry.ts';
 import { RevenantError } from './core/types.ts';
@@ -41,9 +42,12 @@ export interface AppProps {
   morgue?: MorgueStore;
   /** Reanimation length override, for tests. */
   reanimateMs?: number;
+  /** Injectable exhibit numbering (defaults to a localStorage-backed counter). */
+  exhibits?: ExhibitCounter;
 }
 
 const TOO_LARGE_MESSAGE = 'That file is larger than 64 MB. Revenant keeps everything in memory, so it stops there.';
+const EMPTY_MESSAGE = 'That file is empty (0 bytes). There is nothing to identify or resurrect.';
 const UNREADABLE_MESSAGE = 'That file could not be read. Try another one.';
 
 function formatInfo(handlerId: string, formatId: string): FormatOption | undefined {
@@ -51,14 +55,16 @@ function formatInfo(handlerId: string, formatId: string): FormatOption | undefin
   return format ? { handlerId, formatId, name: format.name, era: format.era, endOfLife: format.endOfLife } : undefined;
 }
 
-export default function App({ decode = decodeInWorker, morgue, reanimateMs }: AppProps = {}): React.ReactElement {
+export default function App({ decode = decodeInWorker, morgue, reanimateMs, exhibits }: AppProps = {}): React.ReactElement {
   const [morgueStore] = useState<MorgueStore>(() => morgue ?? createMorgueStore());
+  const [exhibitCounter] = useState<ExhibitCounter>(() => exhibits ?? createExhibitCounter());
+  const [exhibit, setExhibit] = useState<number | undefined>(undefined);
   const [morgueEntries, setMorgueEntries] = useState<MorgueEntry[]>([]);
   const [morgueOpen, setMorgueOpen] = useState(false);
   const refreshMorgue = (): void => {
     morgueStore
       .list()
-      .then((entries) => setMorgueEntries([...entries].sort((a, b) => b.timestamp - a.timestamp).slice(0, 50)))
+      .then((entries) => setMorgueEntries([...entries].sort((a, b) => b.timestamp - a.timestamp).slice(0, MORGUE_LIMIT)))
       .catch(() => setMorgueEntries([]));
   };
   useEffect(refreshMorgue, [morgueStore]);
@@ -110,11 +116,18 @@ export default function App({ decode = decodeInWorker, morgue, reanimateMs }: Ap
       if (token !== intakeTokenRef.current) return;
       setIntake(result);
       setChosen(result.chosen);
+      setExhibit(exhibitCounter.next());
       setDropStatus('idle');
       setStage('autopsy');
     } catch (error) {
       if (token !== intakeTokenRef.current) return;
-      setRejectMessage(error instanceof RevenantError && error.code === 'TOO_LARGE' ? TOO_LARGE_MESSAGE : UNREADABLE_MESSAGE);
+      setRejectMessage(
+        error instanceof EmptyFileError
+          ? EMPTY_MESSAGE
+          : error instanceof RevenantError && error.code === 'TOO_LARGE'
+            ? TOO_LARGE_MESSAGE
+            : UNREADABLE_MESSAGE,
+      );
       setDropStatus('rejected');
     }
   };
@@ -219,7 +232,7 @@ export default function App({ decode = decodeInWorker, morgue, reanimateMs }: Ap
           filename={filename}
           sizeBytes={intake?.sizeBytes}
           sha256={intake?.sha256}
-          exhibit={morgueEntries.length + 1}
+          exhibit={exhibit}
           candidates={candidates}
           autoSelected={intake?.chosen !== null && intake?.chosen !== undefined}
           selected={chosen}
