@@ -53,3 +53,25 @@ interface SwfPayload {
 - No `innerHTML` with file-derived content; facts are rendered as text.
 - Blob URL is revoked on unmount.
 - Ruffle script is loaded only from same-origin `/ruffle/ruffle.js`.
+
+## Amendment 2026-11-30 (REQ-FL-6, REQ-FL-7)
+
+The View section above is superseded by the sandbox in blueprint 18.4 and
+docs/SECURITY.md: Ruffle runs only in `/sandbox/flash.html` inside
+`<iframe sandbox="allow-scripts">`, and decode runs in the worker
+(`needsMainThread` is not set).
+
+- `SwfPayload.bodyStatus: 'ok' | 'corrupt' | 'unverified'`. FWS: `corrupt` when the
+  file is shorter than the declared length. CWS: the body is streamed through
+  `DecompressionStream('deflate')`, only the first 64 bytes are kept, and output
+  is counted up to min(declared length − 8, 128 MiB). A stream error before that
+  point means `corrupt`. A clean but short stream is `ok`, with a loss, because
+  Ruffle plays what is there. A body over 128 MiB is `unverified`. ZWS is
+  `unverified`.
+- View states: `corrupt` (from decode; no button, no frame), `idle`, `loading`,
+  `playing`, `unavailable` (the frame never became ready, or the blank preload
+  failed), `error` (the movie did not load, or Ruffle panicked). The frame is
+  removed on `unavailable` and `error`, and a retry button is shown.
+- The sandbox reports `playing` after `loadedmetadata` or `readyState === 2`,
+  with no `#panic` in the player's shadow root. It reports `error` on a panic or
+  after 15 s, and watches for a later panic.

@@ -8,7 +8,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
-import { FlashView, SANDBOX_CHANNEL, SANDBOX_URL, parseSandboxMessage } from './View.tsx';
+import { FLASH_MESSAGES, FlashView, SANDBOX_CHANNEL, SANDBOX_URL, parseSandboxMessage } from './View.tsx';
 import type { Decoded, FormatInfo } from '../../core/types.ts';
 import type { SwfPayload } from './decode.ts';
 
@@ -16,11 +16,30 @@ import type { SwfPayload } from './decode.ts';
 
 const FORMAT: FormatInfo = { id: 'swf', name: 'Flash movie', software: 'Flash', extensions: ['swf'] };
 const DECODED: Decoded<SwfPayload> = {
-  payload: { bytes: new Uint8Array([70, 87, 83, 6]), signature: 'FWS', version: 6, uncompressedLength: 4, frameCount: 1, frameRate: 12 },
+  payload: {
+    bytes: new Uint8Array([70, 87, 83, 6]),
+    signature: 'FWS',
+    version: 6,
+    uncompressedLength: 4,
+    bodyStatus: 'ok',
+    frameCount: 1,
+    frameRate: 12,
+  },
   facts: {},
   fidelity: 'partial',
   losses: [],
 };
+const CORRUPT: Decoded<SwfPayload> = {
+  payload: { bytes: new Uint8Array([67, 87, 83, 6, 97, 0, 0, 0]), signature: 'CWS', version: 6, uncompressedLength: 97, bodyStatus: 'corrupt' },
+  facts: {},
+  fidelity: 'partial',
+  losses: ['the compressed SWF body is corrupt (zlib stream is truncated or invalid), so the movie cannot be played'],
+};
+
+/** Delivers a message as if it came from the sandbox frame (opaque origin "null"). */
+function fromFrame(frame: HTMLIFrameElement, data: unknown, origin = 'null'): void {
+  window.dispatchEvent(new MessageEvent('message', { data, origin, source: frame.contentWindow }));
+}
 
 describe('FlashView', () => {
   let container: HTMLDivElement;
@@ -84,6 +103,81 @@ describe('FlashView sandbox', () => {
     act(() => root?.unmount());
     root = null;
     expect(container.querySelector('iframe')).toBeNull();
+  });
+});
+
+describe('FlashView states', () => {
+  let container: HTMLDivElement;
+  let root: Root | null = null;
+
+  afterEach(() => {
+    if (root) act(() => root?.unmount());
+    container?.remove();
+    root = null;
+  });
+
+  async function mount(decoded: Decoded<SwfPayload>): Promise<void> {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    await act(async () => {
+      root = createRoot(container);
+      root.render(<FlashView decoded={decoded} format={FORMAT} />);
+    });
+  }
+
+  async function clickPlay(): Promise<HTMLIFrameElement> {
+    await act(async () => {
+      container.querySelector('button')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    const frame = container.querySelector('iframe');
+    if (!frame) throw new Error('no sandbox frame');
+    return frame;
+  }
+
+  it('corrupt body: shows the corrupt-file message and never offers or mounts the player', async () => {
+    await mount(CORRUPT);
+    expect(container.querySelector('[role=alert]')?.textContent).toBe(FLASH_MESSAGES.corruptCws);
+    expect(container.querySelector('button')).toBeNull();
+    expect(container.querySelector('iframe')).toBeNull();
+    expect(container.textContent).not.toContain(FLASH_MESSAGES.playing);
+    expect(container.textContent).not.toContain(FLASH_MESSAGES.unavailable);
+  });
+
+  it('shows the sandbox notice only after the frame reports the movie loaded', async () => {
+    await mount(DECODED);
+    expect(container.textContent).not.toContain(FLASH_MESSAGES.playing);
+    const frame = await clickPlay();
+    expect(container.querySelector('[role=status]')?.textContent).toBe(FLASH_MESSAGES.loading);
+
+    await act(async () => fromFrame(frame, { channel: SANDBOX_CHANNEL, type: 'ready' }));
+    expect(container.textContent).not.toContain(FLASH_MESSAGES.playing);
+
+    await act(async () => fromFrame(frame, { channel: SANDBOX_CHANNEL, type: 'status', status: 'playing' }, 'https://evil.example'));
+    expect(container.textContent).not.toContain(FLASH_MESSAGES.playing);
+
+    await act(async () => fromFrame(frame, { channel: SANDBOX_CHANNEL, type: 'status', status: 'playing' }));
+    expect(container.querySelector('[role=status]')?.textContent).toBe(FLASH_MESSAGES.playing);
+    expect(container.querySelector('iframe')).toBe(frame);
+  });
+
+  it('player could not start: removes the frame, says so, hides the sandbox notice and offers a retry', async () => {
+    await mount(DECODED);
+    const frame = await clickPlay();
+    await act(async () => fromFrame(frame, { channel: SANDBOX_CHANNEL, type: 'status', status: 'unavailable' }));
+    expect(container.querySelector('iframe')).toBeNull();
+    expect(container.querySelector('[role=alert]')?.textContent).toBe(FLASH_MESSAGES.unavailable);
+    expect(container.textContent).not.toContain(FLASH_MESSAGES.playing);
+    expect(container.querySelector('button')?.textContent).toBe('Try the player again');
+  });
+
+  it('movie failed in Ruffle: shows the playback error, distinct from the start failure', async () => {
+    await mount(DECODED);
+    const frame = await clickPlay();
+    await act(async () => fromFrame(frame, { channel: SANDBOX_CHANNEL, type: 'ready' }));
+    await act(async () => fromFrame(frame, { channel: SANDBOX_CHANNEL, type: 'status', status: 'error' }));
+    expect(container.querySelector('iframe')).toBeNull();
+    expect(container.querySelector('[role=alert]')?.textContent).toBe(FLASH_MESSAGES.error);
+    expect(FLASH_MESSAGES.error).not.toBe(FLASH_MESSAGES.unavailable);
   });
 });
 

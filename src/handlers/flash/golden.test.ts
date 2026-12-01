@@ -15,6 +15,10 @@ import { sha256Hex } from '../../core/hash.ts';
 const FIXTURES = {
   'hello-fws.swf': '3d81b02c202b50e16ea50796fe0f2637e6f7f1b53ed0ceabb0ef342b3029daa4',
   'hello-cws.swf': 'cffb519143e4ee6c6da59c9860019ecddc53ab8bdcc3df73a3092e3732659fbc',
+  // Stage RECT survives the 12 zlib bytes; frame rate and count do not.
+  'corrupt-cws.swf': 'ecca8784397e7d800a640e973fd3711371d15ea0befb49f1858b0169e7b7ba53',
+  // 320x240 px (6400x4800 twips), 12 fps, 1 frame, 29 bytes.
+  'purple-stage.swf': 'a2b24cd3006597124d3d4445837298d36fa2b2c295f801be71a121cfcafb7359',
 } as const;
 
 function factsJson(decoded: Awaited<ReturnType<typeof decodeSwf>>): string {

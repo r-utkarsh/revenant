@@ -28,8 +28,23 @@ export function ViewerLayout({ title = 'Revenant', children }: ViewerLayoutProps
       <div className="flex w-full flex-1 flex-col items-center justify-center px-6 py-8">
         {children}
       </div>
-      <footer className="w-full px-6 py-4">
-        <p className="font-mono text-xs text-grave">Files never leave the browser.</p>
+      <footer className="w-full border-t border-grave px-6 py-4 font-mono text-xs text-bone">
+        <p>Files never leave the browser.</p>
+        <details className="mt-1 max-w-3xl">
+          <summary className="cursor-pointer text-spectral underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-phosphor">
+            What this means
+          </summary>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            <li>Your file is read, decoded and exported inside this browser tab. It is never uploaded, and there are no accounts or analytics.</li>
+            <li>The Morgue keeps only the name, size, SHA-256 hash and format of files you resurrect, in this browser&apos;s storage. Clear morgue deletes them.</li>
+            <li>Flash movies play in a sandboxed frame that has no network access.</li>
+            <li>
+              One opt-in exception: if you tick the consent box and ask for an AI archaeologist note, the file&apos;s format and
+              technical facts (not the file, its name or its hash) are sent to this site&apos;s /api/note. That metadata leaves your
+              browser.
+            </li>
+          </ul>
+        </details>
       </footer>
     </div>
   );

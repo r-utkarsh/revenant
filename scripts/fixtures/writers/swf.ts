@@ -173,8 +173,51 @@ function buildSwf(compress: boolean): Uint8Array {
   return concatBytes(header, payload);
 }
 
+/** Bytes of the zlib stream kept in corrupt-cws.swf: header (2) plus the first 10 deflate bytes. */
+export const CORRUPT_ZLIB_BYTES = 12;
+
+/**
+ * hello-cws.swf with its zlib stream cut after CORRUPT_ZLIB_BYTES. The 8-byte header is intact and
+ * still declares the full uncompressed length, so the file sniffs as SWF but cannot be inflated.
+ */
+function buildCorruptCws(): Uint8Array {
+  const whole = buildSwf(true);
+  assert(whole.length > 8 + CORRUPT_ZLIB_BYTES, 'hello-cws.swf is too small to truncate');
+  return whole.slice(0, 8 + CORRUPT_ZLIB_BYTES);
+}
+
+/** Stage colour of purple-stage.swf; the browser test counts pixels of this colour. */
+export const PURPLE_STAGE_RGB = [0x80, 0x20, 0xc0] as const;
+
+/** One-frame FWS movie whose only content is a purple SetBackgroundColor: a render check. */
+function buildPurpleStage(): Uint8Array {
+  const body = concatBytes(
+    rect(0, 320 * 20, 0, 240 * 20),
+    u16le(12 << 8), // 12 fps
+    u16le(1), // frame count
+    tag(9, u8(...PURPLE_STAGE_RGB)), // SetBackgroundColor
+    tag(1, new Uint8Array(0)), // ShowFrame
+    tag(0, new Uint8Array(0)), // End
+  );
+  return concatBytes(ascii('FWS'), u8(6), u32le(8 + body.length), body);
+}
+
 export function buildSwfFixtures(): GeneratedFixture[] {
   return [
+    {
+      path: 'fixtures/flash/corrupt-cws.swf',
+      formatId: 'swf',
+      bytes: buildCorruptCws(),
+      notes:
+        `Valid CWS header (v6, declared length of hello-cws.swf) followed by only the first ${CORRUPT_ZLIB_BYTES} bytes ` +
+        'of its zlib stream. Must decode as bodyStatus corrupt and never start the player.',
+    },
+    {
+      path: 'fixtures/flash/purple-stage.swf',
+      formatId: 'swf',
+      bytes: buildPurpleStage(),
+      notes: 'Uncompressed FWS, SWF v6, 320x240 at 12fps, 1 frame: SetBackgroundColor #8020C0 only. Render check for the sandboxed player.',
+    },
     {
       path: 'fixtures/flash/hello-fws.swf',
       formatId: 'swf',

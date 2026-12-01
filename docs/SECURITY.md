@@ -25,7 +25,7 @@ where, and how it is tested. Anything not listed here is not claimed.
 | Archaeologist note (`/api/note`) | Cost burn, abuse, prompt injection, data leakage | See "Archaeologist note" below | `server/note.test.ts`, `note-client.test.ts`, browser e2e |
 | Third-party code | Known CVEs, tampered vendored files | Exact version pins, committed lockfile, `npm ci`, `ignore-scripts=true`; Ruffle hashes in `vendor.lock` checked by `scripts/check-vendor.js`; no runtime loads from other hosts | CI |
 | Secrets | Key leaks | The only secrets are the optional note settings, held in Vercel environment variables (never `VITE_`). `.env*` ignored; `.env.example` has placeholders only; gitleaks runs in CI and in the opt-in pre-commit hook (`git config core.hooksPath .githooks`; it blocks the commit if gitleaks is not installed) | CI |
-| Hosting | Missing headers, clickjacking, MIME sniffing | Headers in `vercel.json`; `scripts/check-headers.js` fails CI if any header or rule changes | CI |
+| Hosting | Missing headers, clickjacking, MIME sniffing, CORS leaking beyond `/ruffle/*` | Headers in `vercel.json`; `scripts/check-headers.js` fails CI if any header or rule changes, and fetches the built Ruffle `.wasm`/`.js` over loopback to check status, MIME type and CORS, and that `/`, the sandbox page and `/api/note` send no ACAO | CI |
 | Dev-time agent / MCP | Prompt injection, path traversal | `revenant-bytes` is read-only, confined to `fixtures/` with `realpathSync` plus symlink rejection, 64 MB read cap; hook commands are static strings | — |
 
 ## Flash sandbox (blueprint 18.4)
@@ -34,11 +34,19 @@ where, and how it is tested. Anything not listed here is not claimed.
 - The app sends the bytes by `postMessage` after the frame reports ready. The app accepts replies only from that frame's window, with origin `"null"` and an exact schema (`parseSandboxMessage`). The frame accepts SWF bytes only from its parent window and the app origin.
 - Ruffle options: `allowScriptAccess: false`, `allowNetworking: 'internal'`, `openUrlMode: 'deny'`, `maxExecutionDuration: 15`, `allowFullscreen: false`.
 - `allowNetworking: 'internal'` does **not** stop network access in the pinned Ruffle 0.8.0: AVM1 `loadVariables` still reached a same-origin server in the isolation harness (`spike/ruffle-isolation/README.md`). The real boundary is CSP: the frame plays a built-in blank movie to load the WASM, then adds a second policy, `connect-src 'none'`, before any user SWF runs.
-- Headers for `/sandbox/*`: its own CSP (`frame-ancestors 'self'`, `style-src 'self' 'unsafe-inline'` for Ruffle's shadow-DOM styles, `connect-src 'self'` only until the lock). `/ruffle/*` is served with `Access-Control-Allow-Origin: *` and `Cross-Origin-Resource-Policy: cross-origin`, because the opaque-origin frame must load it. These files are public static assets.
+- Headers for `/sandbox/*`: its own CSP (`frame-ancestors 'self'`, `style-src 'self' 'unsafe-inline'` for Ruffle's shadow-DOM styles, `connect-src 'self'` only until the lock).
+- **Why `/ruffle/*` carries `Access-Control-Allow-Origin: *`.** The sandbox frame has an opaque origin, so the browser sends `Origin: null` when Ruffle fetches its `.wasm` from `/ruffle/`. That fetch is cross-origin even though it is the same host, and without ACAO the browser blocks it ("Ruffle failed to load the required .wasm file component"). The fix is ACAO `*` plus `Cross-Origin-Resource-Policy: cross-origin` on `/ruffle/*` only. The rejected alternative was `allow-same-origin` on the frame, which would let a hostile SWF's JavaScript bridge reach the app's DOM and storage. `*` is safe here because `/ruffle/*` is the public, static, vendored Ruffle build (hashes in `vendor.lock`): it holds no user data, sets no cookies and has no API. The app (`/`), the sandbox page and `/api/note` send no ACAO.
+- Where these headers are set: `vercel.json` (production), `scripts/serve-dist.mjs` (reads `vercel.json`) and a small Vite plugin in `vite.config.ts` for `npm run dev` and `npm run preview`. The plugin touches only paths under `/ruffle/` and answers 404 for a missing `/ruffle/*` file instead of the dev server's `index.html` fallback. Before the plugin, `npm run dev` served the `.wasm` without ACAO, so Ruffle failed to start in dev only (reproduced in Chrome 158: `net::ERR_FAILED`, `MissingAllowOriginHeader`).
+- `scripts/check-headers.js` checks the `vercel.json` rules and, when `dist/` exists, serves the build on loopback and fetches both `.wasm` files and `ruffle.js` with `Origin: null`. It asserts status 200, `Content-Type: application/wasm`, ACAO `*`, CORP `cross-origin` and the body size, a 404 for a missing `/ruffle/*` file, and no ACAO on `/`, `/index.html`, `/sandbox/flash.html` or `/api/note`. In CI (`CI=true`) a missing `dist/` fails the check.
+- **Corrupt SWFs never reach the player.** `decodeSwf` inflates the whole CWS body (counting, keeping 64 bytes, stopping at the declared length or 128 MiB) and sets `bodyStatus`. A truncated or invalid zlib stream, or an FWS shorter than its header, is `corrupt`: the View shows a fixed message and renders no button and no frame, so no SWF bytes are sent anywhere. Fidelity stays `partial` with the loss listed, and the Original SWF export and the preservation report still work.
+- **Player status is reported, not assumed.** The frame reports `playing` only after Ruffle has parsed the movie (`loadedmetadata` / `readyState` Loaded) without showing its error panel (`#panic`), and reports a later panic as `error`. The app shows the sandbox notice only in the `playing` state, and removes the frame on `unavailable` (the player could not start) or `error` (Ruffle could not play the movie), each with its own message.
 
-Browser evidence (headless Chrome 158.0.8127.88, production build served with these headers, `node scripts/e2e-browser.mjs`, 2026-11-30): 22/22 checks passed.
-- All 14 fixtures decode through the real worker with no CSP violations or console errors in the app.
-- A static SWF renders inside the sandbox (80,640 pixels of the expected orange).
+Browser evidence (headless Chrome 158.0.8127.88, production build served with these headers, `npm run e2e`, 2026-11-30): 34/34 checks passed.
+- All 16 fixtures decode through the real worker with no CSP violations or console errors in the app.
+- `hello-fws.swf` and `hello-cws.swf` boot Ruffle in the sandbox: a `ruffle-player` exists, `readyState` is Loaded, there is no error panel, and the app shows the sandbox notice with no alert.
+- `corrupt-cws.swf` shows the corrupt-file message, never loads `/sandbox/flash.html` or a `ruffle-player`, and still downloads the original SWF byte-for-byte and a preservation report that lists the loss.
+- `purple-stage.swf` renders inside the sandbox (287,000 of 295,200 frame pixels are the stage purple).
+- No console message in the app or the sandbox frame mentions CORS or wasm. A negative control (ACAO removed from `/ruffle/*` in `vercel.json`, then restored) made this check and both boot checks fail with the same CORS error seen in dev.
 - Ruffle never loads in the app document.
 - The NET-01 probe (`loadVariables` to the same origin) is blocked by `connect-src` and never reaches the server.
 - NAV-01 (`getURL` to `_top`) leaves the top page unchanged.
@@ -72,7 +80,7 @@ Open a GitHub issue marked **[SECURITY]** without exploit details, and the maint
 - `npm run lint`: `react/no-danger`, `no-unsanitized/method`, `no-unsanitized/property`, `no-eval`, `no-new-func` are errors.
 - `npm test`: includes fuzz-lite (1,000 mutations per fixture), the cap tests and the CSV injection test.
 - `npm audit --audit-level=high`: blocking, all dependencies.
-- `scripts/check-headers.js`: every header rule in `vercel.json`, plus `installCommand: npm ci`.
+- `scripts/check-headers.js`: every header rule in `vercel.json`, plus `installCommand: npm ci`, plus the live loopback fetch of the built Ruffle files described under the Flash sandbox (runs after `npm run build`).
 - `scripts/check-vendor.js`: vendored Ruffle hashes.
 - gitleaks: on every push and PR to `main`.
 

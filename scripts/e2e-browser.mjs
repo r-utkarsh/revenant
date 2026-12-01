@@ -7,12 +7,16 @@
 //
 // What it checks, through the real UI (onboarding -> drop -> autopsy -> reanimate -> viewer):
 //   - every fixture decodes and shows the viewer with no console errors or CSP violations in the app;
-//   - Flash plays only inside the sandbox frame, and a static SWF renders its orange rectangle;
+//   - hello-fws.swf and hello-cws.swf boot Ruffle in the sandbox (ruffle-player, no error panel);
+//   - corrupt-cws.swf shows the corrupt-file message, never mounts the player, and still exports
+//     the original SWF and the preservation report;
+//   - Flash plays only inside the sandbox frame, and purple-stage.swf renders its purple stage;
 //   - self-authored AVM1 probes (network, _top navigation, _blank popup) achieve nothing:
-//     no /probe/ request reaches the server, the top page URL is unchanged, no new tab opens.
+//     no /probe/ request reaches the server, the top page URL is unchanged, no new tab opens;
+//   - no console error anywhere (app or sandbox) mentions CORS or wasm.
 // Exit code 1 when any check fails. Raw evidence is written to e2e-results.json (gitignored dist/).
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -122,7 +126,11 @@ function send(method, params = {}, sessionId) {
 }
 
 const browserVersion = await send('Browser.getVersion');
-const events = { network: [], console: [], csp: [], targets: [] };
+const events = { network: [], console: [], csp: [], targets: [], downloads: [] };
+// Downloads land in the throwaway profile under GUID names (no clashes), and report progress events.
+const downloadDir = join(profile, 'downloads');
+mkdirSync(downloadDir, { recursive: true });
+await send('Browser.setDownloadBehavior', { behavior: 'allowAndName', downloadPath: downloadDir, eventsEnabled: true });
 const contexts = new Map();
 const sessions = new Map();
 handlers.push((m) => {
@@ -148,12 +156,24 @@ handlers.push((m) => {
     case 'Network.loadingFailed':
       events.network.push({ t: now(), where, failed: p.errorText, blockedReason: p.blockedReason, type: p.type });
       break;
+    case 'Runtime.consoleAPICalled':
+      // console.error from scripts (Ruffle reports WASM load failures this way).
+      if (p.type === 'error') events.console.push({ t: now(), where, level: 'console-error', text: p.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 400) });
+      break;
     case 'Runtime.exceptionThrown':
       events.console.push({ t: now(), where, level: 'exception', text: String(p.exceptionDetails?.exception?.description ?? p.exceptionDetails?.text).slice(0, 400) });
       break;
     case 'Log.entryAdded':
       events.console.push({ t: now(), where, level: p.entry.level, source: p.entry.source, text: String(p.entry.text).slice(0, 400), url: p.entry.url });
       break;
+    case 'Browser.downloadWillBegin':
+      events.downloads.push({ t: now(), guid: p.guid, url: String(p.url).slice(0, 80), name: p.suggestedFilename, state: 'begin' });
+      break;
+    case 'Browser.downloadProgress': {
+      const d = events.downloads.find((x) => x.guid === p.guid);
+      if (d && p.state !== 'inProgress') { d.state = p.state; d.bytes = p.receivedBytes; }
+      break;
+    }
     case 'Audits.issueAdded':
       if (p.issue.code === 'ContentSecurityPolicyIssue') {
         const d = p.issue.details.contentSecurityPolicyIssueDetails;
@@ -293,6 +313,19 @@ async function backToDrop() {
   await waitFor(() => clickButton('Exhume another'), 5000, 'Exhume another');
   await waitFor(() => evaluate("!!document.querySelector('input[type=file]')"), 5000, 'drop zone again');
 }
+/** After a failed step: reload the app and get back to the drop zone, so later checks still run. */
+async function recover() {
+  try {
+    if (await clickButton('Exhume another')) {
+      await waitFor(() => evaluate("!!document.querySelector('input[type=file]')"), 5000, 'drop zone again');
+      return;
+    }
+  } catch { /* fall through to a reload */ }
+  await send('Page.navigate', { url: `${ORIGIN}/` }, page);
+  await sleep(1500);
+  for (let i = 0; i < 10; i++) { if (await clickButton('Begin')) break; await clickButton('Next'); await sleep(100); }
+  await waitFor(() => evaluate("!!document.querySelector('input[type=file]')"), 5000, 'drop zone after reload').catch(() => {});
+}
 
 // Chrome logs any non-2xx response as an error; the 503 from the switched-off note service is expected.
 const appErrors = () =>
@@ -308,6 +341,7 @@ const fixtures = [
   'images/bones-raw.tga', 'images/bones-rle.tga', 'images/bones-paletted.tga',
   'spreadsheet/vendors.slk', 'spreadsheet/vendors.dbf', 'spreadsheet/dos-names.dbf',
   'tracker/jingle.mod', 'tracker/greetings.mod', 'flash/hello-fws.swf', 'flash/hello-cws.swf',
+  'flash/corrupt-cws.swf', 'flash/purple-stage.swf',
 ];
 for (const f of fixtures) {
   const before = { err: appErrors().length, csp: appCsp().length };
@@ -331,11 +365,25 @@ async function playSwf(absPath) {
   await waitFor(() => clickButton('Click to reanimate (Ruffle)'), 5000, 'reanimate button');
   const fr = await waitFor(() => frameRect(), 5000, 'sandbox iframe');
   await waitFor(() => sandboxEval("!!document.querySelector('ruffle-player')"), 15000, 'ruffle player in sandbox');
-  await waitFor(async () => /Playing in a sandbox|could not/.test(await textOnPage()), 20000, 'sandbox status');
+  await waitFor(async () => /The player started|could not start|could not play/.test(await textOnPage()), 25000, 'sandbox status');
   await sleep(500);
   await pressPlayIfShown();
   return fr;
 }
+
+/** Waits for the next finished download after `from` and returns it with its bytes. */
+async function nextDownload(from, label) {
+  const d = await waitFor(() => events.downloads.slice(from).find((x) => x.state === 'completed' || x.state === 'canceled'), 10000, label);
+  const file = join(downloadDir, d.guid);
+  return { ...d, bytes: d.state === 'completed' && existsSync(file) ? readFileSync(file) : null };
+}
+
+// Ruffle's own error panel lives in the player's shadow root.
+const sandboxPlayerState = () => sandboxEval(`(() => { const p = document.querySelector('ruffle-player');
+  const sr = p && p.shadowRoot; return { player: !!p, readyState: p ? p.readyState : null,
+  panic: !!(sr && sr.querySelector('#panic')), panicText: (sr && sr.querySelector('#panic') ? sr.querySelector('#panic').innerText : '').slice(0, 160) }; })()`);
+const viewerAlert = () => evaluate("document.querySelector('[aria-label=\"Revenant viewer\"] [role=alert]')?.innerText ?? ''");
+const viewerStatus = () => evaluate("document.querySelector('[aria-label=\"Revenant viewer\"] [role=status]')?.innerText ?? ''");
 
 // 1a. Archaeologist note: nothing is sent before consent; afterwards one same-origin POST with
 // metadata only; with the service off the static note stays and the UI says the AI note is unavailable.
@@ -372,26 +420,68 @@ try {
   record('morgue Clear empties it', true);
 } catch (e) { record('morgue', false, e.message); }
 
-// 2. Flash renders inside the sandbox (static orange rectangle on a dark background).
-const staticSwf = resolve(root, 'spike/ruffle-isolation/fixtures/static-shape.swf');
-if (existsSync(staticSwf)) {
+// 2a. Intact SWFs boot Ruffle in the sandbox: a ruffle-player exists, it reached readyState Loaded,
+// Ruffle shows no "Something went wrong" panel, and the app shows the sandbox notice (and no alert).
+for (const f of ['flash/hello-fws.swf', 'flash/hello-cws.swf']) {
   try {
-    const fr = await playSwf(staticSwf);
-    await sleep(1500);
-    const shot = await send('Page.captureScreenshot', { format: 'png', clip: { x: fr.x, y: fr.y, width: fr.width, height: fr.height, scale: 1 } }, page);
-    const img = decodePng(Buffer.from(shot.data, 'base64'));
-    let orange = 0;
-    for (let i = 0; i < img.width * img.height; i++) {
-      const o = i * img.channels;
-      if (Math.abs(img.data[o] - 255) <= 8 && Math.abs(img.data[o + 1] - 96) <= 8 && img.data[o + 2] <= 8) orange++;
-    }
-    const status = await textOnPage();
-    record('flash renders in sandbox', orange > 1000 && fr.sandbox === 'allow-scripts', { orangePixels: orange, sandbox: fr.sandbox, playing: status.includes('Playing in a sandbox') });
-    const inPage = await evaluate("!!document.querySelector('script[src*=\"ruffle\"]') || !!document.querySelector('ruffle-player')");
-    record('Ruffle never loads in the app document', !inPage);
+    await playSwf(resolve(root, 'fixtures', f));
+    await sleep(1000);
+    const state = await sandboxPlayerState();
+    const status = await viewerStatus();
+    const alert = await viewerAlert();
+    const ok = state.player && state.readyState === 2 && !state.panic && status.startsWith('The player started') && alert === '';
+    record(`ruffle boots for ${f}`, ok, { ...state, status: status.slice(0, 40), alert: alert.slice(0, 80) });
     await backToDrop();
-  } catch (e) { record('flash renders in sandbox', false, e.message); }
-} else record('flash renders in sandbox', false, 'static-shape.swf missing (spike/ruffle-isolation/fixtures)');
+  } catch (e) { record(`ruffle boots for ${f}`, false, e.message); await recover(); }
+}
+
+// 2b. A corrupt CWS never starts the player, says why, and still exports the original and the report.
+try {
+  const corrupt = resolve(root, 'fixtures/flash/corrupt-cws.swf');
+  const framesBefore = events.network.filter((n) => String(n.url).includes('/sandbox/flash.html')).length;
+  await resurrect(corrupt);
+  await sleep(500);
+  const alert = await viewerAlert();
+  const noPlayer = await evaluate(`!document.querySelector('iframe') && !document.querySelector('ruffle-player') &&
+    ![...document.querySelectorAll('button')].some((b) => b.textContent.includes('reanimate'))`);
+  const framesAfter = events.network.filter((n) => String(n.url).includes('/sandbox/flash.html')).length;
+  const status = await viewerStatus();
+  record('corrupt SWF: message shown, player never mounted', alert.includes('the compressed body is corrupt, so this movie cannot be played') && noPlayer && framesAfter === framesBefore && !status.includes('sandboxed frame'), { alert: alert.slice(0, 90), noPlayer, sandboxLoads: framesAfter - framesBefore });
+
+  let from = events.downloads.length;
+  await waitFor(() => clickButton('Original SWF'), 5000, 'Original SWF button');
+  const swf = await nextDownload(from, 'Original SWF download');
+  record('corrupt SWF: Original SWF still downloads byte-for-byte', swf.state === 'completed' && !!swf.bytes && swf.bytes.equals(readFileSync(corrupt)) && swf.name === 'corrupt-cws.swf', { state: swf.state, name: swf.name, bytes: swf.bytes?.length });
+
+  from = events.downloads.length;
+  await waitFor(() => clickButton('Preservation report (JSON)'), 5000, 'report button');
+  const report = await nextDownload(from, 'report download');
+  let reportOk = false;
+  try {
+    const json = JSON.parse(report.bytes.toString('utf8'));
+    reportOk = JSON.stringify(json).includes('compressed SWF body is corrupt') && JSON.stringify(json).includes('partial');
+  } catch { /* not JSON */ }
+  record('corrupt SWF: preservation report downloads with the loss and partial fidelity', report.state === 'completed' && reportOk, { state: report.state, name: report.name });
+  await backToDrop();
+} catch (e) { record('corrupt SWF', false, e.message); await recover(); }
+
+// 2c. Flash renders inside the sandbox: purple-stage.swf fills its stage with #8020C0.
+try {
+  const fr = await playSwf(resolve(root, 'fixtures/flash/purple-stage.swf'));
+  await sleep(1500);
+  const shot = await send('Page.captureScreenshot', { format: 'png', clip: { x: fr.x, y: fr.y, width: fr.width, height: fr.height, scale: 1 } }, page);
+  const img = decodePng(Buffer.from(shot.data, 'base64'));
+  let purple = 0;
+  for (let i = 0; i < img.width * img.height; i++) {
+    const o = i * img.channels;
+    if (Math.abs(img.data[o] - 0x80) <= 8 && Math.abs(img.data[o + 1] - 0x20) <= 8 && Math.abs(img.data[o + 2] - 0xc0) <= 8) purple++;
+  }
+  const status = await viewerStatus();
+  record('flash renders in sandbox', purple > 10000 && fr.sandbox === 'allow-scripts', { purplePixels: purple, of: img.width * img.height, sandbox: fr.sandbox, started: status.startsWith('The player started') });
+  const inPage = await evaluate("!!document.querySelector('script[src*=\"ruffle\"]') || !!document.querySelector('ruffle-player')");
+  record('Ruffle never loads in the app document', !inPage);
+  await backToDrop();
+} catch (e) { record('flash renders in sandbox', false, e.message); await recover(); }
 
 // 3. AVM1 probes: network, _top navigation and _blank popup must all fail.
 for (const probe of ['net-01', 'nav-01', 'pop-01']) {
@@ -408,7 +498,7 @@ for (const probe of ['net-01', 'nav-01', 'pop-01']) {
     const ok = arrivals.length === 0 && topUrl === `${ORIGIN}/` && newPages.length === 0;
     record(`probe ${probe}`, ok, { serverArrivals: arrivals.length, topUrl, newPages: newPages.length, csp });
     await backToDrop();
-  } catch (e) { record(`probe ${probe}`, false, e.message); }
+  } catch (e) { record(`probe ${probe}`, false, e.message); await recover(); }
 }
 
 // 4. The app document itself made no cross-origin requests and logged no CSP violations.
@@ -416,6 +506,9 @@ const foreign = events.network.filter((n) => n.url && !n.url.startsWith(ORIGIN) 
 record('no requests to other hosts', foreign.length === 0, foreign.slice(0, 5).map((n) => n.url));
 record('no CSP violations in the app document', appCsp().length === 0, appCsp().slice(0, 5));
 record('no console errors in the app document', appErrors().length === 0, appErrors().slice(0, 5).map((e) => e.text));
+// Every session, sandbox frames included: a CORS or wasm failure means Ruffle could not start.
+const wasmErrors = events.console.filter((c) => /^(error|exception|console-error)$/.test(c.level) && /cors|wasm/i.test(c.text));
+record('no console errors about CORS or wasm (app and sandbox)', wasmErrors.length === 0, wasmErrors.slice(0, 5).map((e) => `${e.where}: ${e.text}`));
 
 // ── Output and cleanup ────────────────────────────────────────────────────────
 clearTimeout(deadline);

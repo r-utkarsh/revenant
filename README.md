@@ -11,7 +11,7 @@ A fully client-side web app that identifies files from dead software, resurrects
 | A1 scaffold, CI, steering, hooks | ✅ done |
 | A2/A3 core engine (identify, worker, hash, Morgue, report) | ✅ done — tag `v0-contract`, 121 tests |
 | D1 `revenant-bytes` MCP | ✅ done |
-| D2 fixtures | 🧪 14 self-made fixtures, generator + verifier green |
+| D2 fixtures | 🧪 16 self-made fixtures, generator + verifier green |
 | B1 crypt UI | ✅ DropZone, Autopsy (real intake facts + format candidates), ToeTag, ViewerLayout, Reanimate (auto-advances), Gallery, Onboarding, Morgue history with Clear (IndexedDB, metadata only); real file → decode → handler View flow wired |
 | Archaeologist note | ✅ local note always shown; optional AI note through `/api/note`, off by default, consent-gated, metadata only (see docs/SECURITY.md) |
 | B3 flow wiring | ✅ intake (probe/sha/identify, 64 MB cap), candidate pick per §7 preselect rule, worker decode with progress/abort/error + back, viewer renders handler View (ANSI, spreadsheet); worker import path bug fixed |
@@ -26,7 +26,7 @@ A fully client-side web app that identifies files from dead software, resurrects
 
 | Format | Handler | Fixtures | Status |
 |--------|---------|----------|--------|
-| Macromedia/Adobe Flash (.swf) | flash | `hello-fws.swf`, `hello-cws.swf` | ✅ implemented — sniff/decode (header facts, bounded CWS inflate)/sandboxed Ruffle playback with fallback/original SWF + embed export, golden facts, conformance green |
+| Macromedia/Adobe Flash (.swf) | flash | `hello-fws.swf`, `hello-cws.swf`, `corrupt-cws.swf`, `purple-stage.swf` | ✅ implemented — sniff/decode (header facts, bounded CWS body check; a corrupt body never starts the player)/sandboxed Ruffle playback with separate start-failure and playback-failure messages/original SWF + embed export, golden facts, conformance green |
 | Lotus 1-2-3 / dBase / SYLK (.wk1, .dbf, .slk) | spreadsheet | `vendors.dbf`, `dos-names.dbf`, `vendors.slk` (WK1 deferred to C2b) | ✅ implemented — sniff/decode (SLK + DBF)/table View/CSV, conformance green |
 | Tracker music (.mod, .xm, .s3m, .it) | tracker | `jingle.mod`, `greetings.mod` (XM/S3M/IT deferred) | ✅ implemented — MOD sniff/decode, offline WAV render, sample-name scroller + play/pause View, WAV + metadata JSON export, golden, conformance green |
 | ANSI/BBS art (.ans, .asc, .diz, .nfo) | ansi | `bbs-art.ans`, `dialup-menu.ans` | ✅ implemented — sniff/decode/View/exports/golden/conformance green |

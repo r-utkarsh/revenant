@@ -27,3 +27,10 @@ self-hosted Ruffle build at `/ruffle/ruffle.js`; the View degrades gracefully wh
   - `index.ts`: assemble `Handler<SwfPayload>`, register, `needsMainThread: true`.
   - Golden header-facts digests frozen (independent OS SHA-256 cross-check): hello-fws.swf `3d81b02c…daa4`, hello-cws.swf `cffb5191…9fbc`.
   - Conformance (registry, REQ-3 rules, decode dispatch, View+exporters). Full gates green.
+
+- [x] **T5 — corrupt body and player status** (REQ-FL-6, REQ-FL-7; amendment 2026-11-30)
+  - `decode.ts`: inflate the whole CWS body to check it (bounded, 64 bytes kept) and set `payload.bodyStatus`; the sandbox line is no longer listed as a loss.
+  - `View.tsx`: corrupt state with no button or frame; separate `unavailable` / `error` / `playing` messages; sandbox notice only when playing; a failed frame is removed.
+  - `public/sandbox/flash.js`: reports `playing` only after Ruffle's `loadedmetadata` / `readyState` Loaded with no `#panic`.
+  - Fixtures `corrupt-cws.swf` and `purple-stage.swf` (writer `scripts/fixtures/writers/swf.ts`), golden digests added; fuzz targets extended.
+  - **Tests:** `decode.test.ts` (+4), `View.test.tsx` (+4), `sniff.test.ts`, `golden.test.ts` (+2), e2e (`npm run e2e`).

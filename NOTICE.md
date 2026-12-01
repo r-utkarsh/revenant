@@ -31,7 +31,7 @@ Fonts are self-hosted in public/fonts/. Record each font's licence here before u
 
 ## Fixtures
 
-All 14 fixtures are **self-made** by `scripts/fixtures/generate.ts` and covered by the
+All 16 fixtures are **self-made** by `scripts/fixtures/generate.ts` and covered by the
 repository MIT licence. Nothing was downloaded from a third party, so no fixture
 attribution is required. Every file is listed in `fixtures/MANIFEST.json` with
 `source`, `licence`, `sha256` and `verifiedBy` (`generator-only` or

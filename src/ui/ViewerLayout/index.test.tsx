@@ -57,4 +57,24 @@ describe('ViewerLayout', () => {
     expect(labelled).not.toBeNull();
     expect(labelled?.textContent).toContain('stage content');
   });
+
+  it('footer states the privacy promise and explains it, including the opt-in note exception', async () => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    await act(async () => {
+      root = createRoot(container);
+      root.render(<ViewerLayout>stage content</ViewerLayout>);
+    });
+
+    const footer = container.querySelector('footer');
+    expect(footer?.querySelector('p')?.textContent).toBe('Files never leave the browser.');
+    const summary = footer?.querySelector('details > summary');
+    expect(summary?.textContent?.trim()).toBe('What this means');
+    const explainer = footer?.querySelector('details')?.textContent ?? '';
+    expect(explainer).toContain('never uploaded');
+    expect(explainer).toContain('/api/note');
+    expect(explainer).toContain('That metadata leaves your browser.');
+    // In-app explainer only: no links that navigate away.
+    expect(footer?.querySelector('a')).toBeNull();
+  });
 });

@@ -31,8 +31,13 @@ function makeSwf(sig: 'FWS' | 'CWS' | 'ZWS', version = 6, len = 100): Uint8Array
 }
 
 describe('flash sniff', () => {
-  it('identifies FWS and CWS fixtures at confidence 0.9', () => {
-    for (const path of ['fixtures/flash/hello-fws.swf', 'fixtures/flash/hello-cws.swf']) {
+  it('identifies FWS and CWS fixtures at confidence 0.9 (a corrupt body still has a valid header)', () => {
+    for (const path of [
+      'fixtures/flash/hello-fws.swf',
+      'fixtures/flash/hello-cws.swf',
+      'fixtures/flash/corrupt-cws.swf',
+      'fixtures/flash/purple-stage.swf',
+    ]) {
       const results = sniff(probeFromFile(path));
       expect(results).toHaveLength(1);
       expect(results[0].formatId).toBe('swf');

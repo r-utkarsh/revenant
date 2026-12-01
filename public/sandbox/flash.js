@@ -7,6 +7,8 @@
 //      WebSockets, so a hostile SWF has no network at all. Navigation and popups are already blocked
 //      by the sandbox (no allow-top-navigation, no allow-popups).
 //   3. Tell the parent we are ready; accept SWF bytes only from the parent window and app origin.
+//   4. Report "playing" only after Ruffle has parsed the movie without panicking; otherwise "error".
+//      If the player itself cannot start, report "unavailable".
 // File-derived data never becomes HTML here: bytes go straight to Ruffle and status text is fixed.
 (() => {
   'use strict';
@@ -35,11 +37,51 @@
   ]);
 
   const host = document.getElementById('player');
+  const LOAD_TIMEOUT_MS = 15000;
+  const READY_STATE_LOADED = 2; // Ruffle's ReadyState.Loaded: the movie header was parsed
   let player = null;
   let loaded = false;
 
   function tell(type, extra) {
     window.parent.postMessage(Object.assign({ channel: CHANNEL, type }, extra || {}), '*');
+  }
+
+  // Ruffle shows its own error panel (#panic in the player's shadow root) when it fails.
+  function panicked() {
+    return !!(player && player.shadowRoot && player.shadowRoot.querySelector('#panic'));
+  }
+
+  // Resolves true once Ruffle has parsed the movie (loadedmetadata / readyState Loaded) and has not
+  // panicked; false on a panic or after LOAD_TIMEOUT_MS. player.load() resolving is not enough:
+  // it only means the instance exists, and the movie is parsed afterwards.
+  function movieLoaded() {
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = (ok) => {
+        if (done) return;
+        done = true;
+        clearInterval(poll);
+        clearTimeout(timer);
+        player.removeEventListener('loadedmetadata', onMeta);
+        resolve(ok);
+      };
+      const onMeta = () => finish(!panicked());
+      const poll = setInterval(() => {
+        if (panicked()) finish(false);
+        else if (player.readyState === READY_STATE_LOADED) finish(true);
+      }, 100);
+      const timer = setTimeout(() => finish(false), LOAD_TIMEOUT_MS);
+      player.addEventListener('loadedmetadata', onMeta);
+    });
+  }
+
+  // A panic after playback started (for example in the movie's own code) is reported once.
+  function watchForPanic() {
+    const watch = setInterval(() => {
+      if (!panicked()) return;
+      clearInterval(watch);
+      tell('status', { status: 'error' });
+    }, 500);
   }
 
   function lockNetwork() {
@@ -57,6 +99,8 @@
     player = ruffle.createPlayer();
     host.appendChild(player);
     await player.load(Object.assign({ data: BLANK_SWF, swfFileName: 'blank.swf' }, SAFE_OPTIONS));
+    // The blank movie must actually load: this proves the WASM was fetched and runs here.
+    if (!(await movieLoaded())) throw new Error('player did not start');
     lockNetwork();
     tell('ready');
   }
@@ -73,7 +117,9 @@
     loaded = true;
     try {
       await player.load(Object.assign({ data: new Uint8Array(data.bytes), swfFileName: 'movie.swf' }, SAFE_OPTIONS));
+      if (!(await movieLoaded())) throw new Error('movie did not load');
       tell('status', { status: 'playing' });
+      watchForPanic();
     } catch {
       tell('status', { status: 'error' });
     }
