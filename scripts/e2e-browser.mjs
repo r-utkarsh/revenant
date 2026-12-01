@@ -75,7 +75,29 @@ for (let i = 0; i < 100 && !wsUrl; i++) {
 }
 if (!wsUrl) throw new Error('Chrome DevTools endpoint did not appear');
 
-const ws = new WebSocket(wsUrl);
+let ws = null;
+/** Stops Chrome (whole process tree on Windows), the server and the profile, then exits. */
+async function shutdown(code) {
+  try { ws?.send(JSON.stringify({ id: 999999, method: 'Browser.close', params: {} })); } catch { /* closed */ }
+  await sleep(800);
+  try { ws?.close(); } catch { /* closed */ }
+  server.kill();
+  if (process.platform === 'win32' && chrome.pid) {
+    await new Promise((r) => spawn('taskkill', ['/pid', String(chrome.pid), '/T', '/F'], { stdio: 'ignore' }).on('exit', r).on('error', r));
+  } else {
+    try { chrome.kill('SIGKILL'); } catch { /* already gone */ }
+  }
+  await sleep(500);
+  try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { /* best effort */ }
+  process.exit(code);
+}
+// Hard deadline: a stuck browser step must fail the run, not hang it.
+const deadline = setTimeout(() => {
+  console.log(`FAIL  e2e exceeded 8 minutes; last check: ${results.at(-1)?.name ?? 'none'}`);
+  void shutdown(1);
+}, 8 * 60 * 1000);
+
+ws = new WebSocket(wsUrl);
 await new Promise((res, rej) => { ws.addEventListener('open', res, { once: true }); ws.addEventListener('error', rej, { once: true }); });
 let nextId = 0;
 const pending = new Map();
@@ -396,17 +418,10 @@ record('no CSP violations in the app document', appCsp().length === 0, appCsp().
 record('no console errors in the app document', appErrors().length === 0, appErrors().slice(0, 5).map((e) => e.text));
 
 // ── Output and cleanup ────────────────────────────────────────────────────────
+clearTimeout(deadline);
 const failed = results.filter((r) => !r.ok);
 writeFileSync(resolve(root, 'dist/e2e-results.json'), JSON.stringify({
   date: now(), browser: browserVersion.product, results, events, serverLog,
 }, null, 2));
 console.log(`\n${results.length - failed.length}/${results.length} checks passed on ${browserVersion.product}; evidence in dist/e2e-results.json`);
-
-await send('Browser.close').catch(() => {});
-ws.close();
-server.kill();
-await sleep(800);
-try { chrome.kill(); } catch { /* already gone */ }
-await sleep(400);
-try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { /* best effort */ }
-process.exit(failed.length > 0 ? 1 : 0);
+await shutdown(failed.length > 0 ? 1 : 0);
