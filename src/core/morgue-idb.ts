@@ -23,10 +23,17 @@ const DB_VERSION = 1;
  * Not imported by tests — only InMemoryMorgue is used there.
  */
 export class IndexedDbMorgue implements MorgueStore {
-  private dbPromise: Promise<IDBDatabase>;
+  private dbPromise: Promise<IDBDatabase> | null = null;
 
-  constructor() {
-    this.dbPromise = this.openDb();
+  /** Opens lazily so a blocked or missing IndexedDB (private mode) fails on use, not at import. */
+  private get db(): Promise<IDBDatabase> {
+    if (!this.dbPromise) {
+      this.dbPromise = this.openDb();
+      this.dbPromise.catch(() => {
+        this.dbPromise = null; // allow a later retry
+      });
+    }
+    return this.dbPromise;
   }
 
   private openDb(): Promise<IDBDatabase> {
@@ -44,18 +51,28 @@ export class IndexedDbMorgue implements MorgueStore {
   }
 
   async add(entry: MorgueEntry): Promise<void> {
-    const db = await this.dbPromise;
+    const db = await this.db;
+    // Copy only the metadata fields: structural typing would let extra fields (bytes) through.
+    const record: MorgueEntry = {
+      id: entry.id,
+      name: entry.name,
+      size: entry.size,
+      sha256: entry.sha256,
+      formatId: entry.formatId,
+      timestamp: entry.timestamp,
+    };
     return new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');
-      const store = tx.objectStore(STORE_NAME);
-      const r = store.put(entry);
-      r.onsuccess = () => resolve();
-      r.onerror = () => reject(r.error);
+      tx.objectStore(STORE_NAME).put(record);
+      // Resolve on commit: quota errors surface as a transaction abort, not a request error.
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
     });
   }
 
   async list(): Promise<MorgueEntry[]> {
-    const db = await this.dbPromise;
+    const db = await this.db;
     return new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readonly');
       const store = tx.objectStore(STORE_NAME);
@@ -73,13 +90,13 @@ export class IndexedDbMorgue implements MorgueStore {
   }
 
   async clear(): Promise<void> {
-    const db = await this.dbPromise;
+    const db = await this.db;
     return new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');
-      const store = tx.objectStore(STORE_NAME);
-      const r = store.clear();
-      r.onsuccess = () => resolve();
-      r.onerror = () => reject(r.error);
+      tx.objectStore(STORE_NAME).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
     });
   }
 }

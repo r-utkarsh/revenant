@@ -83,7 +83,8 @@ describe('ViewerStage', () => {
 
     expect(container.textContent).toContain('SYLK spreadsheet');
     expect(container.textContent).toContain('Ada Lovelace');
-    expect(container.textContent).toContain('formulas not evaluated');
+    // vendors.slk has no formula (E) fields, so only the formatting loss applies.
+    expect(container.textContent).toContain('formatting dropped');
     expect(container.querySelector('table')).not.toBeNull();
   });
 

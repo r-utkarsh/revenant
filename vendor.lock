@@ -5,7 +5,11 @@
 # Add an entry when vendoring Ruffle, libopenmpt WASM, or any other
 # binary asset that is not installed via npm.
 #
-# Example:
-#   e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  ruffle/ruffle.js
+# Verify with: node scripts/check-vendor.js (runs in CI).
 #
-# (no vendored assets yet)
+# Ruffle 0.8.0 stable (versionName "0.8.0", buildDate 2026-11-19T21:19:24.863Z), self-hosted web build.
+3abfdeee9373e3ad654973d31cbb255d75dfdcbf44124d5d9882f026d99bc8b7  ruffle/ruffle.js
+ab23c8d226603425f4f4b620aa035c64df46dba9e8149e7e33ef54e0a25547cb  ruffle/ruffle_web_bg.QDRSAAAZ.wasm
+070f9859d2ebe421388cc437ccf950fe98c344850ba91faf340730a00e14df44  ruffle/ruffle_web-wasm_mvp_bg.UMWKJ7EM.wasm
+62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a  ruffle/LICENSE_APACHE
+4de9338a7879c68e911742a7d691f0797ff1ef8d8a6fb978b0c711e258fe959c  ruffle/LICENSE_MIT

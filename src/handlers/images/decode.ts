@@ -83,7 +83,7 @@ interface PcxPalette {
   size: number;
 }
 
-function pcxPalette(bytes: Uint8Array, bitsPerPixel: number): PcxPalette {
+function pcxPalette(bytes: Uint8Array, bitsPerPixel: number, planes: number): PcxPalette {
   const rgb = new Uint8Array(256 * 3);
   if (bitsPerPixel === 8) {
     const trailerStart = bytes.length - 769;
@@ -94,9 +94,9 @@ function pcxPalette(bytes: Uint8Array, bitsPerPixel: number): PcxPalette {
     return { rgb, size: 256 };
   }
 
-  // 1-4 bpp: 16-colour EGA palette in the header at offset 16.
+  // 1-4 bits per pixel in total (for example 1 bpp x 4 planes EGA): 16-colour palette in the header.
   rgb.set(bytes.subarray(16, 64));
-  return { rgb, size: 1 << bitsPerPixel };
+  return { rgb, size: Math.min(16, 1 << (bitsPerPixel * planes)) };
 }
 
 export async function decodePcx(bytes: Uint8Array, ctx: DecodeContext): Promise<Decoded<ImageRgba>> {
@@ -108,12 +108,24 @@ export async function decodePcx(bytes: Uint8Array, ctx: DecodeContext): Promise<
 
   const { width, height, bitsPerPixel, planes } = header;
   const bytesPerLine = u16le(bytes, 66);
+  // Caps before allocation: a scanline must hold the declared width (plus at most 64 bytes of
+  // padding), and RLE expands each input byte pair to at most 63 bytes.
+  const minBytesPerLine = Math.ceil((width * bitsPerPixel) / 8);
+  if (bytesPerLine < minBytesPerLine || bytesPerLine > minBytesPerLine + 64) {
+    throw new RevenantError('CORRUPT', 'PCX bytes-per-line does not match the image width');
+  }
   const scanBytes = height * planes * bytesPerLine;
+  if (scanBytes > Math.max(0, bytes.length - PCX_HEADER_SIZE) * 63) {
+    throw new RevenantError('CORRUPT', 'PCX image data is too short for the declared size');
+  }
   const scan = readPcxRle(bytes, PCX_HEADER_SIZE, scanBytes);
 
   const data = new Uint8Array(width * height * 4);
   const planarRgb = planes >= 3 && bitsPerPixel === 8;
-  const palette = planarRgb ? null : pcxPalette(bytes, bitsPerPixel);
+  if (!planarRgb && bitsPerPixel * planes > 8) {
+    throw new RevenantError('UNSUPPORTED', 'PCX plane layout is not supported');
+  }
+  const palette = planarRgb ? null : pcxPalette(bytes, bitsPerPixel, planes);
 
   for (let y = 0; y < height; y += 1) {
     checkAbort(ctx);
@@ -204,6 +216,7 @@ interface TgaInfo {
   height: number;
   depth: number;
   topOrigin: boolean;
+  rightOrigin: boolean;
   palette: TgaPaletteEntry[] | null;
   dataStart: number;
 }
@@ -247,6 +260,7 @@ function readTgaInfo(bytes: Uint8Array): TgaInfo {
     height: header.height,
     depth: header.bitsPerPixel,
     topOrigin: (descriptor & 0x20) !== 0,
+    rightOrigin: (descriptor & 0x10) !== 0,
     palette,
     dataStart: pos,
   };
@@ -263,17 +277,27 @@ export async function decodeTga(bytes: Uint8Array, ctx: DecodeContext): Promise<
   checkAbort(ctx);
   const info = readTgaInfo(bytes);
   const imageType = bytes[2] ?? 0;
-  const data = new Uint8Array(info.width * info.height * 4);
   const totalPixels = info.width * info.height;
   const pixelSize = tgaPixelSize(info, imageType);
   const rle = imageType >= 9;
+  // Length checks before allocation: raw data must be complete; an RLE packet covers at most
+  // 128 pixels and needs at least 1 + pixelSize bytes.
+  const available = Math.max(0, bytes.length - info.dataStart);
+  if (!rle && totalPixels * pixelSize > available) {
+    throw new RevenantError('CORRUPT', 'TGA pixel data truncated');
+  }
+  if (rle && totalPixels > Math.ceil(available / (1 + pixelSize)) * 128) {
+    throw new RevenantError('CORRUPT', 'TGA RLE data is too short for the declared size');
+  }
+  const data = new Uint8Array(totalPixels * 4);
 
   let pos = info.dataStart;
   let pixel = 0;
 
   const writePixel = (source: number): void => {
     const fileRow = Math.floor(pixel / info.width);
-    const x = pixel % info.width;
+    const fileCol = pixel % info.width;
+    const x = info.rightOrigin ? info.width - 1 - fileCol : fileCol;
     const destRow = info.topOrigin ? fileRow : info.height - 1 - fileRow;
     const offset = (destRow * info.width + x) * 4;
 

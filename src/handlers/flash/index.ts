@@ -6,8 +6,8 @@
  * @keyFunctions
  *   - flashHandler: Handler<SwfPayload>
  * @invariants  Registers exactly once per process; sniff never throws; decode is worker-safe; View
- *              uses Ruffle only from same-origin /ruffle/.
- * @security    No network, no file I/O in sniff/decode; View loads only /ruffle/ruffle.js; no innerHTML.
+ *              plays the movie only inside the sandboxed /sandbox/flash.html frame.
+ * @security    No network, no file I/O in sniff/decode; Ruffle never loads in the app document.
  * @tests       src/handlers/flash/conformance.test.ts
  * @spec        handler-flash spec (REQ-FL-1..REQ-FL-5), blueprint §7, §8.1
  */
@@ -34,7 +34,7 @@ export const flashHandler: Handler<SwfPayload> = {
       extensions: ['swf'],
     },
   ],
-  needsMainThread: true,
+  // decode only parses the header (worker-safe); playback happens in the View's sandbox frame.
   sniff: (probe) => sniff(probe),
   decode: (bytes, ctx) => decodeSwf(bytes, ctx),
   View: FlashView,

@@ -6,7 +6,6 @@ import { RevenantError } from './types.ts';
 import { validateFromWorker } from './worker-messages.ts';
 
 const WATCHDOG_MS = 20_000;   // REQ-6: 20 second watchdog
-const ABORT_GRACE_MS = 1_000; // Hard-terminate if worker doesn't reply to abort within 1 s
 
 export interface DecodeRequest {
   handlerId: string;
@@ -60,23 +59,40 @@ export async function decodeInWorker(req: DecodeRequest): Promise<DecodeResult> 
       'Worker is busy — only one decode at a time',
     );
   }
+  if (req.signal.aborted) {
+    throw new RevenantError('ABORTED', 'Decode cancelled');
+  }
   busy = true;
 
   try {
     return await new Promise<DecodeResult>((resolve, reject) => {
-      const wk = getWorker();
+      let wk: Worker;
+      try {
+        wk = getWorker();
+      } catch {
+        reject(new RevenantError('UNSUPPORTED', 'This browser could not start the decoder'));
+        return;
+      }
       let settled = false;
+
+      /**
+       * Settles the request and, when the worker may still be busy or confused, replaces it so
+       * a late reply can never resolve the next request and the next decode never sees "busy".
+       */
+      const fail = (error: RevenantError, replaceWorker: boolean) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        if (replaceWorker) recreateWorker();
+        reject(error);
+      };
 
       const onMessage = (e: MessageEvent) => {
         let msg;
         try {
           msg = validateFromWorker(e.data);
         } catch {
-          if (!settled) {
-            settled = true;
-            cleanup();
-            reject(new RevenantError('CORRUPT', 'Malformed worker message'));
-          }
+          fail(new RevenantError('CORRUPT', 'Malformed worker message'), true);
           return;
         }
 
@@ -95,58 +111,45 @@ export async function decodeInWorker(req: DecodeRequest): Promise<DecodeResult> 
         }
       };
 
-      const onError = () => {
-        if (!settled) {
-          settled = true;
-          cleanup();
-          reject(new RevenantError('CORRUPT', 'Worker crashed'));
-        }
-      };
+      const onError = () => fail(new RevenantError('CORRUPT', 'Worker crashed'), true);
 
-      const watchdog = setTimeout(() => {
-        if (settled) return;
-        wk.terminate();
-        recreateWorker();
-        settled = true;
-        cleanup();
-        reject(new RevenantError('ABORTED', 'Worker timed out'));
-      }, WATCHDOG_MS);
+      const watchdog = setTimeout(
+        () => fail(new RevenantError('ABORTED', 'Decoding took longer than 20 seconds and was stopped'), true),
+        WATCHDOG_MS,
+      );
 
-      let abortGrace: ReturnType<typeof setTimeout> | null = null;
+      // Cancel is immediate: tell the worker, then replace it. Handlers that never yield could
+      // otherwise keep the old worker busy and block the next decode.
       const onAbort = () => {
         if (settled) return;
         wk.postMessage({ type: 'abort' });
-        abortGrace = setTimeout(() => {
-          if (settled) return;
-          wk.terminate();
-          recreateWorker();
-          settled = true;
-          cleanup();
-          reject(new RevenantError('ABORTED', 'Worker abort timed out'));
-        }, ABORT_GRACE_MS);
+        fail(new RevenantError('ABORTED', 'Decode cancelled'), true);
       };
 
       function cleanup() {
         wk.removeEventListener('message', onMessage);
         wk.removeEventListener('error', onError);
+        wk.removeEventListener('messageerror', onError);
         req.signal.removeEventListener('abort', onAbort);
         clearTimeout(watchdog);
-        if (abortGrace) clearTimeout(abortGrace);
       }
 
       wk.addEventListener('message', onMessage);
       wk.addEventListener('error', onError);
+      wk.addEventListener('messageerror', onError);
       req.signal.addEventListener('abort', onAbort, { once: true });
 
-      wk.postMessage(
-        {
-          type: 'decode',
-          handlerId: req.handlerId,
-          bytes: req.bytes,
-          filename: req.filename,
-        },
-        [req.bytes.buffer],
-      );
+      // Transfer a standalone buffer: transferring a view's shared parent would detach the caller's data.
+      const whole = req.bytes.byteOffset === 0 && req.bytes.byteLength === req.bytes.buffer.byteLength;
+      const bytes = whole ? req.bytes : req.bytes.slice();
+      try {
+        wk.postMessage(
+          { type: 'decode', handlerId: req.handlerId, bytes, filename: req.filename },
+          [bytes.buffer],
+        );
+      } catch {
+        fail(new RevenantError('CORRUPT', 'The file could not be sent to the decoder'), true);
+      }
     });
   } finally {
     busy = false;

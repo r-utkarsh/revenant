@@ -8,7 +8,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
-import { FlashView } from './View.tsx';
+import { FlashView, SANDBOX_CHANNEL, SANDBOX_URL, parseSandboxMessage } from './View.tsx';
 import type { Decoded, FormatInfo } from '../../core/types.ts';
 import type { SwfPayload } from './decode.ts';
 
@@ -42,5 +42,62 @@ describe('FlashView', () => {
     expect(container.textContent).toContain('FWS');
     expect(container.textContent).toContain('6');
     expect(container.querySelector('button')?.textContent).toContain('Ruffle');
+  });
+});
+
+describe('FlashView sandbox', () => {
+  let container: HTMLDivElement;
+  let root: Root | null = null;
+
+  afterEach(() => {
+    if (root) act(() => root?.unmount());
+    container?.remove();
+    root = null;
+  });
+
+  it('plays only inside an iframe with sandbox="allow-scripts" and never loads Ruffle in the page', async () => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    await act(async () => {
+      root = createRoot(container);
+      root.render(<FlashView decoded={DECODED} format={FORMAT} />);
+    });
+    await act(async () => {
+      container.querySelector('button')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    const frame = container.querySelector('iframe');
+    expect(frame?.getAttribute('sandbox')).toBe('allow-scripts');
+    expect(frame?.getAttribute('src')).toBe(SANDBOX_URL);
+    expect(document.querySelector('script[src*="ruffle"]')).toBeNull();
+  });
+
+  it('removes the frame on unmount', async () => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    await act(async () => {
+      root = createRoot(container);
+      root.render(<FlashView decoded={DECODED} format={FORMAT} />);
+    });
+    await act(async () => {
+      container.querySelector('button')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    act(() => root?.unmount());
+    root = null;
+    expect(container.querySelector('iframe')).toBeNull();
+  });
+});
+
+describe('parseSandboxMessage', () => {
+  it('accepts only the exact ready and status shapes', () => {
+    expect(parseSandboxMessage({ channel: SANDBOX_CHANNEL, type: 'ready' })).toEqual({ type: 'ready' });
+    expect(parseSandboxMessage({ channel: SANDBOX_CHANNEL, type: 'status', status: 'playing' })).toEqual({
+      type: 'status',
+      status: 'playing',
+    });
+    expect(parseSandboxMessage({ channel: SANDBOX_CHANNEL, type: 'ready', extra: 1 })).toBeNull();
+    expect(parseSandboxMessage({ channel: SANDBOX_CHANNEL, type: 'status', status: 'navigate' })).toBeNull();
+    expect(parseSandboxMessage({ channel: 'other', type: 'ready' })).toBeNull();
+    expect(parseSandboxMessage('ready')).toBeNull();
+    expect(parseSandboxMessage(null)).toBeNull();
   });
 });

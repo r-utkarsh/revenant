@@ -6,7 +6,7 @@
  * @spec        handler-images spec (REQ-IM-6), blueprint §8.5
  */
 
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, beforeAll, afterAll, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
 import { ImageView } from './View.tsx';
@@ -14,6 +14,14 @@ import type { Decoded, FormatInfo } from '../../core/types.ts';
 import type { ImageRgba } from './decode.ts';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+// jsdom has no 2D canvas; return null like a browser without canvas support so the View takes its
+// guarded path instead of jsdom printing "Not implemented" errors.
+beforeAll(() => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+});
+afterAll(() => {
+  vi.restoreAllMocks();
+});
 
 const FORMAT: FormatInfo = {
   id: 'pcx',

@@ -15,7 +15,11 @@ import React from 'react';
 import type { Decoded, FormatInfo } from '../../core/types.ts';
 import type { Grid } from './decode.ts';
 
-export function toMatrix(grid: Grid): (string | number)[][] {
+/** Rendering more DOM cells than this freezes the tab; the full grid stays available as CSV. */
+export const VIEW_MAX_ROWS = 500;
+export const VIEW_MAX_COLS = 64;
+
+export function toMatrix(grid: Grid, maxRows = Infinity, maxCols = Infinity): (string | number)[][] {
   const { cells } = grid;
   if (cells.length === 0) {
     return [];
@@ -25,6 +29,7 @@ export function toMatrix(grid: Grid): (string | number)[][] {
   let maxRow = 0;
   let maxCol = 0;
   for (const cell of cells) {
+    if (cell.row > maxRows || cell.col > maxCols) continue;
     map.set(`${cell.row}:${cell.col}`, cell.value);
     maxRow = Math.max(maxRow, cell.row);
     maxCol = Math.max(maxCol, cell.col);
@@ -47,7 +52,8 @@ export interface SpreadsheetViewProps {
 }
 
 export function SpreadsheetView({ decoded, format }: SpreadsheetViewProps): React.ReactElement {
-  const matrix = toMatrix(decoded.payload);
+  const matrix = toMatrix(decoded.payload, VIEW_MAX_ROWS, VIEW_MAX_COLS);
+  const clipped = decoded.payload.rows > VIEW_MAX_ROWS || decoded.payload.cols > VIEW_MAX_COLS;
 
   return (
     <section
@@ -84,6 +90,13 @@ export function SpreadsheetView({ decoded, format }: SpreadsheetViewProps): Reac
           </tbody>
         </table>
       </div>
+      {clipped ? (
+        <p className="font-mono text-xs text-ember">
+          Showing the first {Math.min(decoded.payload.rows, VIEW_MAX_ROWS)} rows and{' '}
+          {Math.min(decoded.payload.cols, VIEW_MAX_COLS)} columns of {decoded.payload.rows} x {decoded.payload.cols}.
+          The CSV export contains every cell.
+        </p>
+      ) : null}
 
       {decoded.losses.length > 0 ? (
         <ul className="flex flex-col gap-1">

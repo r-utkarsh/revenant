@@ -1,0 +1,11 @@
+#!/bin/sh
+# Secret scan before every commit (security contract rule 15). Opt in once per clone:
+#   git config core.hooksPath .githooks
+# Requires gitleaks on PATH: https://github.com/gitleaks/gitleaks#installing
+# Fails closed: without gitleaks the commit is blocked rather than silently unscanned.
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks is not installed, so staged changes cannot be scanned for secrets." >&2
+  echo "Install it (see .githooks/pre-commit), or skip once with: git commit --no-verify" >&2
+  exit 1
+fi
+exec gitleaks git --staged --redact --config .gitleaks.toml --no-banner

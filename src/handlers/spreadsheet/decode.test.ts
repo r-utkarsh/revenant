@@ -119,3 +119,44 @@ describe('spreadsheet decode (dbf)', () => {
     await expect(promise).rejects.toMatchObject({ code: 'ABORTED' });
   });
 });
+
+describe('spreadsheet caps and SYLK field order', () => {
+  it('handles a cell-bomb SYLK quickly: huge coordinates are skipped, not iterated', async () => {
+    const bomb = new TextEncoder().encode('ID;P\nC;Y99999999;X99999;K1\nC;Y1;X1;K2\nE\n');
+    const started = Date.now();
+    const decoded = await decodeSlk(bomb, makeCtx('bomb.slk'));
+    expect(Date.now() - started).toBeLessThan(500);
+    expect(decoded.payload.rows).toBe(1);
+    expect(decoded.payload.cols).toBe(1);
+    expect(decoded.fidelity).toBe('partial');
+    expect(decoded.losses.join(' ')).toContain('skipped');
+  });
+
+  it('truncates a grid whose area exceeds 1,000,000 cells and reports it', async () => {
+    const bomb = new TextEncoder().encode('ID;P\nC;Y1000000;X1;K1\nC;Y1;X2;K2\nE\n');
+    const decoded = await decodeSlk(bomb, makeCtx('wide.slk'));
+    expect(decoded.payload.rows * decoded.payload.cols).toBeLessThanOrEqual(1_000_000);
+    expect(decoded.losses.join(' ')).toContain('truncated');
+  });
+
+  it('reads SYLK fields in any order, carries X/Y over, and unescapes ;;', async () => {
+    const slk = new TextEncoder().encode('ID;P\nC;X2;Y3;E1+1;K2\nC;X3;K"a;;b"\nE\n');
+    const decoded = await decodeSlk(slk, makeCtx('order.slk'));
+    expect(cellOf(decoded.payload.cells, 3, 2)?.value).toBe(2);
+    expect(cellOf(decoded.payload.cells, 3, 3)?.value).toBe('a;b');
+    expect(decoded.losses[0]).toContain('formula');
+  });
+
+  it('strips control and bidi characters from cell text', async () => {
+    const slk = new TextEncoder().encode('ID;P\nC;Y1;X1;K"a\u202Eb\u0007c"\nE\n');
+    const decoded = await decodeSlk(slk, makeCtx('bidi.slk'));
+    expect(cellOf(decoded.payload.cells, 1, 1)?.value).toBe('abc');
+  });
+
+  it('reports a truncated DBF instead of claiming full fidelity', async () => {
+    const truncated = VENDORS_DBF.subarray(0, VENDORS_DBF.length - 40);
+    const decoded = await decodeDbf(truncated, makeCtx('vendors.dbf'));
+    expect(decoded.fidelity).toBe('partial');
+    expect(decoded.losses.join(' ')).toContain('truncated');
+  });
+});

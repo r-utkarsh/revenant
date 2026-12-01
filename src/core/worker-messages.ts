@@ -2,8 +2,12 @@
 // Only plain structural checks; every string is length-capped.
 
 import type { Decoded, RevenantError } from './types.ts';
+import { sanitiseString } from './sanitise.ts';
 
 const MAX_STRING = 256;
+const MAX_FACTS = 64;
+const MAX_FACT_KEY = 64;
+const MAX_LOSSES = 32;
 
 type ToWorkerMsg =
   | { type: 'decode'; handlerId: string; bytes: Uint8Array; filename: string }
@@ -35,8 +39,9 @@ function isUint8Array(v: unknown): v is Uint8Array {
   return v instanceof Uint8Array;
 }
 
+/** Strips control and bidi characters and caps length (contract rule 7). */
 function capString(v: unknown): string {
-  return typeof v === 'string' ? v.slice(0, MAX_STRING) : '';
+  return typeof v === 'string' ? sanitiseString(v, MAX_STRING) : '';
 }
 
 /** Validates a main → worker message. Throws a plain Error on invalid input. */
@@ -86,7 +91,7 @@ export function validateFromWorker(msg: unknown): FromWorkerMsg {
     }
     return {
       type: 'done',
-      decoded: msg.decoded as unknown as Decoded<unknown>,
+      decoded: validateDecoded(msg.decoded),
       sha256,
     };
   }
@@ -113,14 +118,27 @@ export function validateDecoded(decoded: unknown): Decoded<unknown> {
   if (fidelity !== 'full' && fidelity !== 'partial' && fidelity !== 'degraded') {
     throw new Error("invalid decoded payload: fidelity must be 'full' | 'partial' | 'degraded'");
   }
-  const facts = decoded.facts;
-  if (!isPlainObject(facts)) {
+  const rawFacts = decoded.facts;
+  if (!isPlainObject(rawFacts)) {
     throw new Error('invalid decoded payload: facts must be an object');
   }
-  const losses = decoded.losses;
-  if (!Array.isArray(losses) || !losses.every((l) => typeof l === 'string')) {
+  const rawLosses = decoded.losses;
+  if (!Array.isArray(rawLosses) || !rawLosses.every((l) => typeof l === 'string')) {
     throw new Error('invalid decoded payload: losses must be string[]');
   }
+  // Facts and losses are file-derived and shown in the UI and report: sanitise, cap and copy into
+  // a prototype-free object so a key such as "__proto__" stays plain data (rule 9).
+  const facts: Record<string, string | number> = Object.create(null);
+  for (const [key, value] of Object.entries(rawFacts).slice(0, MAX_FACTS)) {
+    const safeKey = sanitiseString(key, MAX_FACT_KEY);
+    if (!safeKey) continue;
+    if (typeof value === 'string') facts[safeKey] = sanitiseString(value, MAX_STRING);
+    else if (isFiniteNumber(value)) facts[safeKey] = value;
+  }
+  const losses = rawLosses
+    .slice(0, MAX_LOSSES)
+    .map((l) => sanitiseString(l, MAX_STRING))
+    .filter((l) => l.length > 0);
   return {
     payload: decoded.payload,
     facts,

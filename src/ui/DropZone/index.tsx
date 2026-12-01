@@ -12,6 +12,7 @@
  */
 
 import React, { useRef, useState } from 'react';
+import { sanitiseFilename } from '../../core/sanitise.ts';
 
 export interface DropZoneProps {
   onFiles?: (files: File[]) => void;
@@ -31,7 +32,9 @@ export function DropZone({ onFiles }: DropZoneProps = {}): React.ReactElement {
     if (files.length > 0) {
       onFiles?.(files);
     }
-    setPicked(files.length > 0 ? files[0]!.name : null);
+    setPicked(files.length > 0 ? sanitiseFilename(files[0]!.name) : null);
+    // Reset so choosing the same file again (for example after an error) fires onChange.
+    event.target.value = '';
   };
 
   const handleDrop = (event: React.DragEvent<HTMLDivElement>): void => {
@@ -50,7 +53,10 @@ export function DropZone({ onFiles }: DropZoneProps = {}): React.ReactElement {
         event.preventDefault();
         setDragging(true);
       }}
-      onDragLeave={() => setDragging(false)}
+      onDragLeave={(event) => {
+        // Moving over a child fires dragleave; only clear when the pointer leaves the zone.
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+      }}
       onDrop={handleDrop}
       className="flex min-h-[40vh] w-full flex-col items-center justify-center gap-6 rounded-none border border-grave bg-surface px-6 py-16 text-center"
     >

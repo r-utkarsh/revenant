@@ -28,9 +28,9 @@ describe('flash handler conformance', () => {
     expect(getHandler('flash')).toBe(flashHandler);
   });
 
-  it('declares SWF format and needsMainThread', () => {
+  it('declares SWF format and decodes in the worker (playback lives in the sandboxed View)', () => {
     expect(flashHandler.formats.map((f) => f.id)).toEqual(['swf']);
-    expect(flashHandler.needsMainThread).toBe(true);
+    expect(flashHandler.needsMainThread).toBeUndefined();
   });
 
   it('never returns confidence above 0.6 from extension alone (REQ-3 rule 1)', () => {

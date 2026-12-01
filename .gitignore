@@ -18,4 +18,9 @@ Thumbs.db
 # Coverage
 coverage/
 
+# Browser run evidence from the Ruffle isolation harness (large, machine-specific)
+spike/ruffle-isolation/results/
+# Duplicate of the vendored Ruffle in public/ruffle/ (28 MB) used by the first, abandoned spike
+spike/ruffle/vendor/
+
 # Note: .kiro/ is intentionally NOT ignored — it must be committed per contest rules

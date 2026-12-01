@@ -15,7 +15,9 @@ import type { DecodeContext } from '../../core/types.ts';
 
 const FIXTURES = {
   'jingle.mod': 'ac23221253b9f6c2f3d503a99081c90e06f8e23f951663947fdf69853f5a6f2d',
-  'greetings.mod': '50af9d2ae4458ab48c9e7b9cc5006f41e7965191f8ee72932f60ae7d49f16493',
+  // Updated 2026-11-30: WAV bytes unchanged; metadata now reports that sample finetune is ignored
+  // (fidelity 'partial'), which the old digest silently claimed as 'full'.
+  'greetings.mod': '125ed81d30e72809740cff19f46e36ad9eb83633a74598452b5bc5a96933245d',
 } as const;
 
 function makeCtx(filename: string): DecodeContext {

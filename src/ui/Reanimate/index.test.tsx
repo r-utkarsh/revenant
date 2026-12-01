@@ -5,7 +5,7 @@
  * @spec        blueprint §12 (B2 reanimation, gallery, onboarding), .kiro/steering/design-system.md
  */
 
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
 import { Reanimate } from './index.tsx';
@@ -59,5 +59,33 @@ describe('Reanimate', () => {
     });
 
     expect(done).toBe(true);
+  });
+
+  it('flips the stamp to REVENANT and finishes on its own, calling onDone once', async () => {
+    vi.useFakeTimers();
+    try {
+      container = document.createElement('div');
+      document.body.appendChild(container);
+      let calls = 0;
+      await act(async () => {
+        root = createRoot(container);
+        root.render(<Reanimate filename="x.ans" autoAdvanceMs={1000} onDone={() => (calls += 1)} />);
+      });
+      expect(container.textContent).toContain('DECEASED');
+      await act(async () => {
+        vi.advanceTimersByTime(600);
+      });
+      expect(container.textContent).toContain('REVENANT');
+      await act(async () => {
+        vi.advanceTimersByTime(400);
+      });
+      expect(calls).toBe(1);
+      await act(async () => {
+        container.querySelector('button')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      });
+      expect(calls).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

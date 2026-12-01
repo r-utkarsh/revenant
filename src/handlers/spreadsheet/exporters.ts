@@ -14,8 +14,15 @@
 import type { Decoded, Exporter } from '../../core/types.ts';
 import type { Grid } from './decode.ts';
 
+/** Cells that a spreadsheet would treat as a formula (contract rule 8). */
+const FORMULA_TRIGGER = /^[=+\-@\t\r]/;
+
 function csvCell(value: string | number): string {
-  const text = String(value);
+  let text = String(value);
+  // Neutralise formula injection in text cells; real numbers (including negatives) stay numeric.
+  if (typeof value === 'string' && FORMULA_TRIGGER.test(text)) {
+    text = `'${text}`;
+  }
   if (/[",\n\r]/.test(text)) {
     return `"${text.replace(/"/g, '""')}"`;
   }

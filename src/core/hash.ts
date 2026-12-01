@@ -11,13 +11,10 @@
  */
 
 export async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  // Extract exactly this view's bytes into a fresh ArrayBuffer (respects
-  // byteOffset/byteLength) so subarray views hash only their own bytes,
-  // not the entire backing buffer.
-  const source = bytes.buffer.slice(
-    bytes.byteOffset,
-    bytes.byteOffset + bytes.byteLength,
-  ) as unknown as ArrayBuffer;
+  // Copy exactly this view's bytes (respects byteOffset/byteLength) so subarray views hash only
+  // their own bytes. Pass a Uint8Array, not an ArrayBuffer: Node 20's WebCrypto rejects an
+  // ArrayBuffer from the jsdom test realm, while a typed-array view works in every runtime.
+  const source = bytes.slice();
   const hashBuffer = await crypto.subtle.digest('SHA-256', source);
   const hashArray = new Uint8Array(hashBuffer);
   return [...hashArray].map((b) => b.toString(16).padStart(2, '0')).join('');

@@ -87,11 +87,18 @@ function u16be(bytes: Uint8Array, offset: number): number {
   return ((bytes[offset] ?? 0) << 8) | (bytes[offset + 1] ?? 0);
 }
 
+/** Effects the renderer applies: 3 and 5 (portamento), A (volume slide), B, C, D and F. */
+const IMPLEMENTED_EFFECTS = new Set([0x3, 0x5, 0xa, 0xb, 0xc, 0xd, 0xf]);
+
+/** Yields to the event loop so a worker can receive its abort message mid-render. */
+const yieldToEventLoop = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
 function clamp(v: number, min: number, max: number): number {
   return v < min ? min : v > max ? max : v;
 }
 
-function parseMod(bytes: Uint8Array): {
+/** Parses the MOD layout without rendering audio. Exported for fuzz tests. */
+export function parseMod(bytes: Uint8Array): {
   title: string;
   channels: number;
   songLength: number;
@@ -124,7 +131,9 @@ function parseMod(bytes: Uint8Array): {
 
   const songLength = clamp(bytes[950] ?? 1, 1, 128);
   const orders = Array.from(bytes.subarray(952, 952 + 128)).slice(0, 128);
-  const patternCount = Math.max(0, ...orders.slice(0, songLength)) + 1;
+  // ProTracker stores every pattern referenced by any of the 128 order slots, not only the
+  // first songLength, so sample data starts after the highest pattern in the whole table.
+  const patternCount = Math.max(0, ...orders) + 1;
   const patternBytes = patternCount * 64 * channels * 4;
   const patternStart = 1084;
   if (patternStart + patternBytes > bytes.length) {
@@ -213,7 +222,9 @@ export async function decodeMod(bytes: Uint8Array, ctx: DecodeContext): Promise<
   let sampleCounter = 0;
 
   const maxSamples = SAMPLE_RATE * MAX_RENDER_SECONDS;
-  const pcm: number[] = [];
+  // Typed buffer grown by doubling: a number[] of 13M samples costs ~100 MB, this costs 2 bytes each.
+  let pcm = new Int16Array(Math.min(maxSamples, SAMPLE_RATE * 30));
+  let pcmLength = 0;
   let rowsRendered = 0;
   const maxRows = mod.songLength * 64 * 4; // generous safety cap
 
@@ -315,14 +326,16 @@ export async function decodeMod(bytes: Uint8Array, ctx: DecodeContext): Promise<
   };
 
   let control = applyRow();
-  while (pcm.length < maxSamples && rowsRendered < maxRows) {
-    if (rowsRendered % 16 === 0) {
-      checkAbort(ctx);
-      ctx.progress(Math.min(0.99, orderIndex / Math.max(1, mod.songLength)), `row ${rowsRendered}`);
-    }
-
+  while (pcmLength < maxSamples && rowsRendered < maxRows) {
     if (sampleCounter <= 0) {
       if (tick === 0) {
+        // Once per row (not per output sample): abort check, yield and progress.
+        if (rowsRendered % 16 === 0) {
+          checkAbort(ctx);
+          if (rowsRendered % 256 === 0 && rowsRendered > 0) await yieldToEventLoop();
+          checkAbort(ctx);
+          ctx.progress(Math.min(0.99, orderIndex / Math.max(1, mod.songLength)), `row ${rowsRendered}`);
+        }
         control = applyRow();
       } else {
         applyTick();
@@ -338,10 +351,13 @@ export async function decodeMod(bytes: Uint8Array, ctx: DecodeContext): Promise<
         continue;
       }
       const s = st.sample;
-      const idx = Math.floor(st.pos);
-      if (idx >= s.data.length) {
-        if (s.loopLength > 2 && s.loopStart < s.data.length) {
-          st.pos = s.loopStart;
+      const looped = s.loopLength > 2 && s.loopStart < s.data.length;
+      // A looped sample wraps at loopStart + loopLength, not at the end of the sample data.
+      const end = looped ? Math.min(s.data.length, s.loopStart + s.loopLength) : s.data.length;
+      const loopSpan = Math.max(1, end - s.loopStart);
+      if (Math.floor(st.pos) >= end) {
+        if (looped) {
+          st.pos = s.loopStart + ((st.pos - end) % loopSpan);
         } else {
           st.step = 0;
           continue;
@@ -350,15 +366,21 @@ export async function decodeMod(bytes: Uint8Array, ctx: DecodeContext): Promise<
       const sampleVal = s.data[Math.floor(st.pos)] ?? 0;
       mixed += (sampleVal * st.volume) / 64;
       st.pos += st.step;
-      if (st.pos >= s.data.length) {
-        if (s.loopLength > 2 && s.loopStart < s.data.length) {
-          st.pos = s.loopStart + ((st.pos - s.data.length) % Math.max(1, s.loopLength));
+      if (st.pos >= end) {
+        if (looped) {
+          st.pos = s.loopStart + ((st.pos - end) % loopSpan);
         } else {
           st.step = 0;
         }
       }
     }
-    pcm.push(clamp(Math.round(mixed * 256), -32768, 32767));
+    if (pcmLength === pcm.length) {
+      const grown = new Int16Array(Math.min(maxSamples, pcm.length * 2));
+      grown.set(pcm);
+      pcm = grown;
+    }
+    pcm[pcmLength] = clamp(Math.round(mixed * 256), -32768, 32767);
+    pcmLength += 1;
 
     sampleCounter -= 1;
     if (sampleCounter <= 0) {
@@ -393,8 +415,8 @@ export async function decodeMod(bytes: Uint8Array, ctx: DecodeContext): Promise<
 
   ctx.progress(1, `rendered ${rowsRendered} rows`);
 
-  const wav = encodeWavPcm16Mono(Int16Array.from(pcm), SAMPLE_RATE);
-  const durationSeconds = pcm.length / SAMPLE_RATE;
+  const wav = encodeWavPcm16Mono(pcm.subarray(0, pcmLength), SAMPLE_RATE);
+  const durationSeconds = pcmLength / SAMPLE_RATE;
   const sampleMeta: TrackerSample[] = mod.samples
     .filter((s) => s.length > 0 || s.name.length > 0)
     .map((s) => ({ name: s.name, length: s.length }));
@@ -402,6 +424,22 @@ export async function decodeMod(bytes: Uint8Array, ctx: DecodeContext): Promise<
   const losses: string[] = [];
   if (durationSeconds >= MAX_RENDER_SECONDS) {
     losses.push(`render capped at ${MAX_RENDER_SECONDS} seconds`);
+  }
+  // Honest fidelity: name what this renderer does not implement when the song actually uses it.
+  const used = new Set<number>();
+  for (const pattern of mod.patterns) {
+    for (const row of pattern) {
+      for (const cell of row) {
+        if (cell.effect !== 0 || cell.param !== 0) used.add(cell.effect);
+      }
+    }
+  }
+  const unimplemented = [...used].filter((e) => !IMPLEMENTED_EFFECTS.has(e)).sort((a, b) => a - b);
+  if (unimplemented.length > 0) {
+    losses.push(`effects not rendered: ${unimplemented.map((e) => e.toString(16).toUpperCase()).join(', ')}`);
+  }
+  if (mod.samples.some((s) => s.length > 0 && (s.finetune & 0x0f) !== 0)) {
+    losses.push('sample finetune is ignored, so some notes are slightly off pitch');
   }
 
   return {

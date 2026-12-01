@@ -16,6 +16,12 @@
 
 import type { DecodeContext, Decoded } from '../../core/types.ts';
 import { RevenantError } from '../../core/types.ts';
+import { sanitiseString } from '../../core/sanitise.ts';
+
+/** Security caps (contract rule 1): grid area, plus per-axis limits matching modern spreadsheets. */
+export const MAX_CELLS = 1_000_000;
+export const MAX_ROWS = 1_048_576;
+export const MAX_COLS = 16_384;
 
 export interface Cell {
   row: number;
@@ -35,15 +41,16 @@ const CP437_HIGH =
   'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐' +
   '└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u00A0';
 
+/** CP437 text up to the first NUL, with control and bidi characters stripped (rule 7). */
 function decodeDbfText(raw: Uint8Array): string {
   let out = '';
   for (const byte of raw) {
     if (byte === 0) {
-      continue;
+      break;
     }
     out += byte < 0x80 ? String.fromCharCode(byte) : (CP437_HIGH[byte - 0x80] ?? '?');
   }
-  return out;
+  return sanitiseString(out);
 }
 
 function u16le(bytes: Uint8Array, offset: number): number {
@@ -73,6 +80,45 @@ function parseValue(raw: string): { value: string | number; type: 's' | 'n' } {
   return { value: raw, type: 's' };
 }
 
+/** Splits a SYLK record on ';', where ';;' is an escaped literal semicolon. */
+function splitSylkFields(line: string): string[] {
+  const fields: string[] = [];
+  let current = '';
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === ';') {
+      if (line[i + 1] === ';') {
+        current += ';';
+        i += 1;
+      } else {
+        fields.push(current);
+        current = '';
+      }
+    } else {
+      current += ch;
+    }
+  }
+  fields.push(current);
+  return fields;
+}
+
+/** Parses a positive integer field such as "12" (Y12 / X3); null when absent or invalid. */
+function parseIndex(raw: string): number | null {
+  if (!/^\d{1,9}$/.test(raw)) return null;
+  const n = Number(raw);
+  return n >= 1 ? n : null;
+}
+
+/** Keeps at most MAX_CELLS of grid area by dropping trailing rows; reports what was dropped. */
+function capGridArea(cells: Cell[], maxRow: number, maxCol: number, losses: string[]): Grid {
+  if (maxRow * maxCol <= MAX_CELLS) {
+    return { rows: maxRow, cols: maxCol, cells };
+  }
+  const keepRows = Math.max(1, Math.floor(MAX_CELLS / Math.max(1, maxCol)));
+  losses.push(`grid truncated to the first ${keepRows} rows (limit ${MAX_CELLS} cells)`);
+  return { rows: keepRows, cols: maxCol, cells: cells.filter((c) => c.row <= keepRows) };
+}
+
 export async function decodeSlk(bytes: Uint8Array, ctx: DecodeContext): Promise<Decoded<Grid>> {
   if (ctx.signal.aborted) {
     throw new RevenantError('ABORTED', 'decode aborted before start');
@@ -82,62 +128,74 @@ export async function decodeSlk(bytes: Uint8Array, ctx: DecodeContext): Promise<
   const lines = text.split(/\r?\n/);
 
   const cells: Cell[] = [];
+  const losses: string[] = ['formatting dropped'];
   let maxRow = 0;
   let maxCol = 0;
-  let cellCount = 0;
+  let curRow = 1;
+  let curCol = 1;
+  let formulas = 0;
+  let outOfRange = 0;
 
   for (let i = 0; i < lines.length; i += 1) {
-    if (ctx.signal.aborted) {
+    if (i % 1024 === 0 && ctx.signal.aborted) {
       throw new RevenantError('ABORTED', 'decode aborted during parse');
     }
 
-    const line = lines[i];
-    if (!line.startsWith('C;')) {
+    const line = lines[i] ?? '';
+    const isCell = line.startsWith('C;');
+    if (!isCell && !line.startsWith('F;')) {
       continue;
     }
 
-    // C;Y<row>;X<col>;K<value>
-    const parts = line.split(';');
-    if (parts.length < 4) {
+    // Field order is free; X and Y carry over from the previous record when omitted.
+    let value: string | null = null;
+    for (const field of splitSylkFields(line).slice(1)) {
+      const tag = field[0];
+      const rest = field.slice(1);
+      if (tag === 'Y') curRow = parseIndex(rest) ?? curRow;
+      else if (tag === 'X') curCol = parseIndex(rest) ?? curCol;
+      else if (tag === 'K' && isCell) value = rest;
+      else if (tag === 'E' && isCell) formulas += 1;
+    }
+    if (!isCell || value === null) {
+      continue;
+    }
+    if (curRow > MAX_ROWS || curCol > MAX_COLS) {
+      outOfRange += 1;
       continue;
     }
 
-    const rowMatch = parts[1].match(/^Y(\d+)$/);
-    const colMatch = parts[2].match(/^X(\d+)$/);
-    if (!rowMatch || !colMatch) {
-      continue;
+    const parsed = parseValue(value);
+    const cellValue = typeof parsed.value === 'string' ? sanitiseString(parsed.value) : parsed.value;
+    cells.push({ row: curRow, col: curCol, value: cellValue, type: parsed.type });
+    maxRow = Math.max(maxRow, curRow);
+    maxCol = Math.max(maxCol, curCol);
+    if (cells.length > MAX_CELLS) {
+      throw new RevenantError('TOO_LARGE', `SYLK file has more than ${MAX_CELLS} cells`);
     }
 
-    const row = Number(rowMatch[1]);
-    const col = Number(colMatch[1]);
-    const rawValue = parts.slice(3).join(';');
-    if (!rawValue.startsWith('K')) {
-      continue;
-    }
-
-    const valueRaw = rawValue.slice(1);
-    const { value, type } = parseValue(valueRaw);
-
-    cells.push({ row, col, value, type });
-    maxRow = Math.max(maxRow, row);
-    maxCol = Math.max(maxCol, col);
-    cellCount += 1;
-
-    if (cellCount % 50 === 0) {
-      ctx.progress(i / lines.length, `parsed ${cellCount} cells`);
+    if (cells.length % 1024 === 0) {
+      ctx.progress(i / lines.length, `parsed ${cells.length} cells`);
     }
   }
 
   if (cells.length === 0) {
     throw new RevenantError('CORRUPT', 'no cell records found in SLK stream');
   }
+  if (formulas > 0) {
+    losses.unshift(`${formulas} formula(s) not evaluated; cached values shown`);
+  }
+  if (outOfRange > 0) {
+    losses.push(`${outOfRange} cell(s) outside ${MAX_ROWS} rows x ${MAX_COLS} columns skipped`);
+  }
+  const grid = capGridArea(cells, maxRow, maxCol, losses);
 
-  ctx.progress(1, `decoded ${cells.length} cells`);
+  ctx.progress(1, `decoded ${grid.cells.length} cells`);
   return {
-    payload: { rows: maxRow, cols: maxCol, cells },
-    facts: { cells: cells.length },
-    fidelity: 'full',
-    losses: ['formulas not evaluated', 'formatting dropped'],
+    payload: grid,
+    facts: { cells: grid.cells.length },
+    fidelity: formulas > 0 || outOfRange > 0 || grid.cells.length < cells.length ? 'partial' : 'full',
+    losses,
   };
 }
 
@@ -176,10 +234,11 @@ export async function decodeDbf(bytes: Uint8Array, ctx: DecodeContext): Promise<
   const fields: DbfField[] = [];
   let pos = 32;
   while (pos + 32 <= headerSize && bytes[pos] !== DBF_HEADER_TERMINATOR) {
-    const name = decodeDbfText(bytes.subarray(pos, pos + 11)).trim();
-    const type = String.fromCharCode(bytes[pos + 11] ?? 0);
     const length = bytes[pos + 16] ?? 0;
-    if (name.length > 0 && length > 0) {
+    // Zero-length descriptors take no record bytes; unnamed ones still do, so keep them in layout.
+    if (length > 0) {
+      const name = decodeDbfText(bytes.subarray(pos, pos + 11)).trim() || `FIELD${fields.length + 1}`;
+      const type = String.fromCharCode(bytes[pos + 11] ?? 0);
       fields.push({ name, type, length });
     }
     pos += 32;
@@ -190,17 +249,31 @@ export async function decodeDbf(bytes: Uint8Array, ctx: DecodeContext): Promise<
   if (fields.length === 0) {
     throw new RevenantError('CORRUPT', 'DBF has no field descriptors');
   }
+  if (fields.reduce((sum, f) => sum + f.length, 1) > recordSize) {
+    throw new RevenantError('CORRUPT', 'DBF field lengths exceed the record size');
+  }
 
   const cells: Cell[] = [];
   fields.forEach((field, index) => {
     cells.push({ row: 1, col: index + 1, value: field.name, type: 's' });
   });
 
-  const dataEnd = Math.min(bytes.length, headerSize + recordCount * recordSize);
+  const losses: string[] = ['code page assumed CP437; language driver byte 0x03 means CP1252 in dBASE'];
+  // Records kept so the grid (header row + records) stays within MAX_CELLS.
+  const maxRecords = Math.max(0, Math.floor(MAX_CELLS / fields.length) - 1);
+  const presentRecords = Math.floor(Math.max(0, bytes.length - headerSize) / recordSize);
+  const readable = Math.min(recordCount, presentRecords);
+  const recordLimit = Math.min(readable, maxRecords);
+  if (readable < recordCount) {
+    losses.push(`file is truncated: header declares ${recordCount} records, ${readable} present`);
+  }
+  if (recordLimit < readable) {
+    losses.push(`only the first ${recordLimit} records are shown (limit ${MAX_CELLS} cells)`);
+  }
   let caret = headerSize;
   let deleted = 0;
 
-  for (let record = 0; record < recordCount && caret + recordSize <= dataEnd; record += 1) {
+  for (let record = 0; record < recordLimit; record += 1) {
     if (ctx.signal.aborted) {
       throw new RevenantError('ABORTED', 'decode aborted during parse');
     }
@@ -233,16 +306,15 @@ export async function decodeDbf(bytes: Uint8Array, ctx: DecodeContext): Promise<
     }
   }
 
-  const losses: string[] = ['code page assumed CP437; language driver byte 0x03 means CP1252 in dBASE'];
   if (deleted > 0) {
     losses.push(`${deleted} deleted record(s) skipped`);
   }
 
-  ctx.progress(1, `decoded ${fields.length} fields, ${recordCount} records`);
+  ctx.progress(1, `decoded ${fields.length} fields, ${recordLimit} records`);
   return {
-    payload: { rows: recordCount + 1, cols: fields.length, cells },
-    facts: { fields: fields.length, records: recordCount },
-    fidelity: 'full',
+    payload: { rows: recordLimit + 1, cols: fields.length, cells },
+    facts: { fields: fields.length, records: recordLimit },
+    fidelity: recordLimit < recordCount ? 'partial' : 'full',
     losses,
   };
 }

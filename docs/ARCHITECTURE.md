@@ -32,7 +32,7 @@ flowchart LR
 - **Static SPA, no backend:** judges need no keys or logins, files stay private, deploy is free and reliable.
 - **Handlers describe themselves** via `sniff()` + format metadata; adding a format means adding one folder, and handlers auto-register through `import.meta.glob`.
 - **Two-stage decode/view:** decode is pure, testable and worker-safe; `View` is React.
-- **Main-thread concerns:** Flash playback uses Ruffle in the DOM View (self-hosted at `/ruffle/`, graceful fallback); tracker playback uses Web Audio in the View. All current decodes run in the worker behind the validated message bridge.
+- **Main-thread concerns:** Flash playback never runs in the app document. The Flash View creates an `<iframe sandbox="allow-scripts">` for `/sandbox/flash.html`, sends the SWF bytes by `postMessage`, and the frame runs self-hosted Ruffle with `connect-src 'none'` locked in before the movie starts (see docs/SECURITY.md). Tracker playback uses Web Audio in the View. All decodes run in the worker behind the validated message bridge; no handler sets `needsMainThread`.
 - **Metadata-only persistence:** the Morgue stores names, hashes and formats, never file bytes.
 - **No runtime network:** fonts, WASM and Ruffle are self-hosted; CSP keeps `connect-src 'self'`.
 
@@ -49,7 +49,7 @@ flowchart LR
 | `worker-messages.ts` | Hand-written validators for both directions of the worker protocol. |
 | `decode-runner.ts` | Worker-side logic: one decode at a time, abort, hash-before-decode, error mapping. |
 | `decode.worker.ts` | Thin wiring to the runner. |
-| `worker-client.ts` | Main-thread client: 20 s watchdog, 1 s abort grace, message validation. |
+| `worker-client.ts` | Main-thread client: 20 s watchdog, message validation; on cancel, timeout, crash or a malformed reply the worker is terminated and recreated. |
 | `hash.ts` | `sha256Hex` via `crypto.subtle`. |
 | `morgue.ts` / `morgue-idb.ts` | Metadata-only store, allowlist validator, IndexedDB adapter. |
 | `report.ts` | `buildReport` + `downloadReportJson`. |

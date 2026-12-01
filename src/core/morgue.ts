@@ -11,7 +11,8 @@
  * @spec        §6, §9 (REQ-9)
  */
 
-import { sanitiseFilename } from './sanitise.ts';
+import * as z from 'zod/mini';
+import { sanitiseFilename, sanitiseString } from './sanitise.ts';
 
 export interface MorgueEntry {
   id: string;          // crypto.randomUUID()
@@ -28,41 +29,35 @@ export interface MorgueStore {
   clear(): Promise<void>;
 }
 
-const SHA256_RE = /^[0-9a-f]{64}$/;
+/**
+ * zod schema for records read back from IndexedDB (security contract rule 9). Unknown keys (for
+ * example bytes in a tampered record) are stripped, so they never reach the UI.
+ */
+const MorgueRecordSchema = z.object({
+  id: z.string().check(z.minLength(1), z.maxLength(128)),
+  name: z.string().check(z.minLength(1), z.maxLength(1024)),
+  size: z.number().check(z.gte(0), z.lte(Number.MAX_SAFE_INTEGER)),
+  sha256: z.string().check(z.regex(/^[0-9a-f]{64}$/)),
+  formatId: z.string().check(z.minLength(1), z.maxLength(64)),
+  timestamp: z.number().check(z.gt(0), z.lte(Number.MAX_SAFE_INTEGER)),
+});
 
 /**
  * Validates a MorgueEntry read from storage. Invalid records are rejected
  * by returning null (caller silently drops them).
  */
 export function validateMorgueEntry(obj: unknown): MorgueEntry | null {
-  if (!isPlainObject(obj)) return null;
-
-  const id = obj.id;
-  const name = obj.name;
-  const size = obj.size;
-  const sha256 = obj.sha256;
-  const formatId = obj.formatId;
-  const timestamp = obj.timestamp;
-
-  if (typeof id !== 'string' || id.length === 0) return null;
-  if (typeof name !== 'string' || name.length === 0) return null;
-  if (typeof size !== 'number' || !Number.isFinite(size) || size < 0) return null;
-  if (typeof sha256 !== 'string' || !SHA256_RE.test(sha256)) return null;
-  if (typeof formatId !== 'string' || formatId.length === 0) return null;
-  if (typeof timestamp !== 'number' || !Number.isFinite(timestamp) || timestamp <= 0) return null;
-
+  const parsed = MorgueRecordSchema.safeParse(obj);
+  if (!parsed.success) return null;
+  const entry = parsed.data;
   return {
-    id,
-    name: sanitiseFilename(name), // defence in depth: re-sanitise on read
-    size,
-    sha256,
-    formatId,
-    timestamp,
+    id: entry.id,
+    name: sanitiseFilename(entry.name), // defence in depth: re-sanitise on read
+    size: entry.size,
+    sha256: entry.sha256,
+    formatId: sanitiseString(entry.formatId, 64),
+    timestamp: entry.timestamp,
   };
-}
-
-function isPlainObject(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
 /** In-memory MorgueStore implementation. Used in tests; no IndexedDB needed. */

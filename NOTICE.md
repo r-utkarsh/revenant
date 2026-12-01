@@ -6,18 +6,20 @@ Third-party libraries, fonts and fixtures used in Revenant.
 
 | Name | Version | Licence |
 |------|---------|---------|
-| React | 18.x | MIT |
-| Vite | 5.x | MIT |
-| Tailwind CSS | 3.x | MIT |
-| Zustand | 4.x | MIT |
-| Vitest | 2.x | MIT |
+| React | 18.3.1 | MIT |
+| Vite | 7.3.8 | MIT (dev/build only) |
+| Tailwind CSS | 3.4.19 | MIT (build only) |
+| Zustand | 4.5.7 | MIT |
+| Vitest | 4.1.12 | MIT (dev only) |
 | typescript-eslint | 8.73.0 | MIT (dev only) |
 | eslint-plugin-react | 7.37.5 | MIT (dev only) |
 | eslint-plugin-no-unsanitized | 4.1.5 | MPL-2.0 (dev only) |
 | tsx | 4.23.15 | MIT (dev only — runs the fixture generator and verifier) |
+| zod | 4.6.7 | MIT (Morgue record validation in the app; `/api/note` request schema; MCP server) |
+| Ruffle (self-hosted web build in `public/ruffle/`) | 0.8.0 stable, build 2026-11-19 | MIT OR Apache-2.0 (dual; both texts shipped in `public/ruffle/`). SHA-256 of each file in `vendor.lock` |
 
 Add further entries here as libraries are added per handler work packages.
-Pre-approved additions: @ruffle-rs/ruffle, SheetJS (verify licence), libopenmpt wrapper.
+Pre-approved additions: SheetJS (verify licence), libopenmpt wrapper.
 
 ## Fonts
 

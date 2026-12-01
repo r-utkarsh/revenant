@@ -1,5 +1,6 @@
 import type { FileProbe, SniffResult } from './types.ts';
 import { getAllHandlers } from './registry.ts';
+import { sanitiseString } from './sanitise.ts';
 
 export interface IdentifyResult {
   candidates: (SniffResult & { handlerId: string })[];
@@ -20,9 +21,24 @@ export function identify(probe: FileProbe): IdentifyResult {
   const raw: (SniffResult & { handlerId: string })[] = [];
 
   for (const handler of handlers) {
-    const results = handler.sniff(probe);
+    // One buggy sniff must not break identification for every other format.
+    let results: SniffResult[];
+    try {
+      results = handler.sniff(probe);
+    } catch {
+      continue;
+    }
     for (const r of results) {
-      raw.push({ ...r, handlerId: handler.id });
+      if (!Number.isFinite(r.confidence)) continue;
+      // Empty and 1-byte files never produce a confident match (blueprint section 7).
+      const confidence = probe.size < 2 ? Math.min(r.confidence, 0.4) : Math.min(1, Math.max(0, r.confidence));
+      raw.push({
+        formatId: r.formatId,
+        confidence,
+        // Evidence quotes file bytes (SAUCE title, sample names): strip control and bidi characters.
+        evidence: r.evidence.slice(0, 16).map((e) => sanitiseString(String(e))),
+        handlerId: handler.id,
+      });
     }
   }
 

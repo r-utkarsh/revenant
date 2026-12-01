@@ -69,3 +69,21 @@ describe('spreadsheet exporters', () => {
     expect(text).toContain('Ada Lovelace');
   });
 });
+
+describe('csv export injection (security contract rule 8)', () => {
+  it('prefixes text cells starting with = + - @ tab or CR with a single quote', async () => {
+    const slk = new TextEncoder().encode(
+      'ID;P\n' +
+        'C;Y1;X1;K"=HYPERLINK(x)"\n' +
+        'C;Y1;X2;K"+1"\n' +
+        'C;Y1;X3;K"-2"\n' +
+        'C;Y1;X4;K"@SUM(A1)"\n' +
+        'C;Y1;X5;K-42\n' +
+        'C;Y1;X6;K"plain"\n' +
+        'E\n',
+    );
+    const decoded = await decodeSlk(slk, makeCtx('inject.slk'));
+    const [line] = toCsv(decoded).split('\n');
+    expect(line).toBe(`'=HYPERLINK(x),'+1,'-2,'@SUM(A1),-42,plain`);
+  });
+});

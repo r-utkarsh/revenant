@@ -14,8 +14,11 @@
  * @spec        blueprint §12 (B1 design system and shell, B2 reanimation/gallery/onboarding), .kiro/steering/design-system.md
  */
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ViewerLayout } from './ui/ViewerLayout/index.tsx';
+import { Morgue } from './ui/Morgue/index.tsx';
+import { createMorgueStore, toMorgueEntry } from './ui/flow/morgue-store.ts';
+import type { MorgueEntry, MorgueStore } from './core/morgue.ts';
 import { Onboarding } from './ui/Onboarding/index.tsx';
 import { DropZone } from './ui/DropZone/index.tsx';
 import { Autopsy } from './ui/Autopsy/index.tsx';
@@ -31,9 +34,20 @@ type Stage = 'onboarding' | 'drop' | 'autopsy' | 'reanimate' | 'viewer';
 export interface AppProps {
   /** Injectable decode function (defaults to the real worker client; tests pass a fake). */
   decode?: typeof decodeInWorker;
+  /** Injectable Morgue backend (defaults to IndexedDB with an in-memory fallback). */
+  morgue?: MorgueStore;
 }
 
-export default function App({ decode = decodeInWorker }: AppProps = {}): React.ReactElement {
+export default function App({ decode = decodeInWorker, morgue }: AppProps = {}): React.ReactElement {
+  const [morgueStore] = useState<MorgueStore>(() => morgue ?? createMorgueStore());
+  const [morgueEntries, setMorgueEntries] = useState<MorgueEntry[]>([]);
+  const refreshMorgue = (): void => {
+    morgueStore
+      .list()
+      .then((entries) => setMorgueEntries([...entries].sort((a, b) => b.timestamp - a.timestamp).slice(0, 50)))
+      .catch(() => setMorgueEntries([]));
+  };
+  useEffect(refreshMorgue, [morgueStore]);
   const [stage, setStage] = useState<Stage>('onboarding');
   const [intake, setIntake] = useState<Intake | null>(null);
   const [chosen, setChosen] = useState<ChosenFormat | null>(null);
@@ -43,6 +57,7 @@ export default function App({ decode = decodeInWorker }: AppProps = {}): React.R
   const [progress, setProgress] = useState(0);
   const [note, setNote] = useState<string | undefined>(undefined);
   const abortRef = useRef<AbortController | null>(null);
+  const intakeTokenRef = useRef(0);
 
   const handleOnboardingDone = (): void => {
     setStage('drop');
@@ -54,15 +69,19 @@ export default function App({ decode = decodeInWorker }: AppProps = {}): React.R
       return;
     }
     setIntakeError(null);
+    // Two quick drops race; only the latest one may update state.
+    const token = ++intakeTokenRef.current;
     try {
       const result = await intakeFile(file);
+      if (token !== intakeTokenRef.current) return;
       setIntake(result);
       setChosen(result.chosen);
       setStage('autopsy');
     } catch (error) {
+      if (token !== intakeTokenRef.current) return;
       const message =
         error instanceof RevenantError
-          ? error.message
+          ? `${error.code}: ${error.message}`
           : 'That file could not be read. Try another one.';
       setIntakeError(message);
     }
@@ -101,19 +120,26 @@ export default function App({ decode = decodeInWorker }: AppProps = {}): React.R
         filename: intake.filename,
         signal: controller.signal,
         onProgress: (fraction, progressNote) => {
+          if (controller.signal.aborted) return;
           setProgress(fraction);
           setNote(progressNote);
         },
       });
       if (!controller.signal.aborted) {
         setDecoded(result.decoded);
+        // Metadata only: name, size, hash and format. Never the bytes.
+        morgueStore
+          .add(toMorgueEntry(intake, chosen.formatId))
+          .then(refreshMorgue)
+          .catch(() => undefined);
       }
     } catch (error) {
       if (controller.signal.aborted) {
         return;
       }
+      // Only RevenantError text is user-facing; other errors could carry internals (rule 4).
       const code = error instanceof RevenantError ? error.code : 'CORRUPT';
-      const message = error instanceof Error ? error.message : 'The file could not be decoded.';
+      const message = error instanceof RevenantError ? error.message : 'The file could not be decoded.';
       setDecodeError({ code, message });
     } finally {
       abortRef.current = null;
@@ -130,6 +156,21 @@ export default function App({ decode = decodeInWorker }: AppProps = {}): React.R
     setStage('autopsy');
   };
 
+  /** Back to the drop zone; drops the file bytes so they are not held for the whole session. */
+  const handleExhumeAnother = (): void => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    intakeTokenRef.current += 1;
+    setIntake(null);
+    setChosen(null);
+    setIntakeError(null);
+    setDecoded(null);
+    setDecodeError(null);
+    setProgress(0);
+    setNote(undefined);
+    setStage('drop');
+  };
+
   const filename = intake?.filename ?? 'unknown';
 
   return (
@@ -144,6 +185,12 @@ export default function App({ decode = decodeInWorker }: AppProps = {}): React.R
               {intakeError}
             </p>
           ) : null}
+          <Morgue
+            entries={morgueEntries}
+            onClear={() => {
+              morgueStore.clear().then(refreshMorgue).catch(() => undefined);
+            }}
+          />
         </div>
       ) : stage === 'autopsy' ? (
         <Autopsy
@@ -177,6 +224,7 @@ export default function App({ decode = decodeInWorker }: AppProps = {}): React.R
           note={note}
           error={decodeError}
           onBack={handleBackToAutopsy}
+          onExhumeAnother={handleExhumeAnother}
           sha256={intake?.sha256}
           sizeBytes={intake?.sizeBytes}
         />

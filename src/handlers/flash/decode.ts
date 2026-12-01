@@ -38,44 +38,39 @@ function checkAbort(ctx: DecodeContext): void {
   if (ctx.signal.aborted) throw new RevenantError('ABORTED', 'decode aborted');
 }
 
-async function inflateZlib(data: Uint8Array, expected: number): Promise<Uint8Array> {
-  // Prefer node:zlib in Node/test env; fall back to DecompressionStream in browsers.
-  try {
-    const nodeZlib = ['node', 'zlib'].join(':');
-    // eslint-disable-next-line no-unsanitized/method -- constant 'node:zlib', joined to hide from Vite static resolve
-    const zlib = await import(/* @vite-ignore */ nodeZlib);
-    const out = zlib.inflateSync(data);
-    return out.length > expected ? out.subarray(0, expected) : new Uint8Array(out);
-  } catch {
-    // browser path
-  }
+/** Frame facts need the RECT (at most 17 bytes) plus rate and count: 64 bytes is plenty. */
+const FRAME_FACT_BYTES = 64;
 
-  if (typeof DecompressionStream !== 'undefined') {
-    const ds = new DecompressionStream('deflate');
-    const writer = ds.writable.getWriter();
-    const reader = ds.readable.getReader();
-    await writer.write(data as BufferSource);
-    await writer.close();
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-    while (total < expected) {
+/**
+ * Inflates only the first `limit` bytes of a zlib stream, then cancels it, so a CWS header
+ * that declares gigabytes cannot make us allocate them. The write is not awaited before reading:
+ * a DecompressionStream applies backpressure until its readable side is pulled.
+ */
+async function inflatePrefix(data: Uint8Array, limit: number, ctx: DecodeContext): Promise<Uint8Array> {
+  if (typeof DecompressionStream === 'undefined') {
+    throw new RevenantError('UNSUPPORTED', 'CWS decompression unavailable in this environment');
+  }
+  const ds = new DecompressionStream('deflate');
+  const writer = ds.writable.getWriter();
+  const reader = ds.readable.getReader();
+  writer.write(data as BufferSource).catch(() => undefined);
+  writer.close().catch(() => undefined);
+
+  const out = new Uint8Array(limit);
+  let total = 0;
+  try {
+    while (total < limit) {
+      checkAbort(ctx);
       const { done, value } = await reader.read();
       if (done) break;
-      if (value) {
-        chunks.push(value);
-        total += value.length;
-      }
+      const take = Math.min(value.length, limit - total);
+      out.set(value.subarray(0, take), total);
+      total += take;
     }
-    const out = new Uint8Array(total);
-    let off = 0;
-    for (const c of chunks) {
-      out.set(c, off);
-      off += c.length;
-    }
-    return out.length > expected ? out.subarray(0, expected) : out;
+  } finally {
+    reader.cancel().catch(() => undefined);
   }
-
-  throw new RevenantError('CORRUPT', 'CWS decompression unavailable in this environment');
+  return out.subarray(0, total);
 }
 
 function readRect(bytes: Uint8Array, offset: number): { rect: SwfPayload['frameSize']; next: number } | null {
@@ -146,7 +141,7 @@ export async function decodeSwf(bytes: Uint8Array, ctx: DecodeContext): Promise<
     if (sig === 'FWS') {
       body = bytes.subarray(8);
     } else if (sig === 'CWS') {
-      body = await inflateZlib(bytes.subarray(8), Math.max(0, uncompressedLength - 8));
+      body = await inflatePrefix(bytes.subarray(8), Math.min(FRAME_FACT_BYTES, Math.max(0, uncompressedLength - 8)), ctx);
     } else {
       body = new Uint8Array(0);
       losses.push('ZWS (LZMA) frame facts not parsed in this build; playback depends on Ruffle');
@@ -156,11 +151,12 @@ export async function decodeSwf(bytes: Uint8Array, ctx: DecodeContext): Promise<
     }
   } catch (err) {
     if (err instanceof RevenantError) throw err;
-    losses.push('could not decompress SWF body to read frame facts');
+    // A corrupt zlib stream only costs the frame facts; playback still gets the original bytes.
+    losses.push('could not decompress SWF body to read frame facts (zlib stream is corrupt)');
   }
 
   losses.push('ActionScript 3 support in Ruffle is partial; playback may differ from original Flash Player');
-  losses.push('playback requires a self-hosted Ruffle build at /ruffle/');
+  losses.push('the movie plays in a sandboxed frame with networking, scripting and URL opening disabled');
 
   ctx.progress(1, 'decoded');
   return {

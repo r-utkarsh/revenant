@@ -34,7 +34,15 @@ export function toEmbedHtml(): string {
       var player = RufflePlayer.createPlayer();
       var host = document.getElementById('player');
       host.appendChild(player);
-      player.load('movie.swf');
+      // Same restrictions as Revenant's sandbox: no JS bridge, no URL opening, internal networking only.
+      player.load({
+        url: 'movie.swf',
+        allowScriptAccess: false,
+        allowNetworking: 'internal',
+        openUrlMode: 'deny',
+        maxExecutionDuration: 15,
+        allowFullscreen: false
+      });
     });
   </script>
 </body>

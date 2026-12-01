@@ -12,6 +12,7 @@ import '../handlers/index.ts';
 import { DecodeRunner } from './decode-runner.ts';
 import { sha256Hex } from './hash.ts';
 import { getHandler } from './registry.ts';
+import { validateToWorker } from './worker-messages.ts';
 
 const runner = new DecodeRunner({
   getHandler,
@@ -20,5 +21,12 @@ const runner = new DecodeRunner({
 });
 
 self.onmessage = async (event: MessageEvent) => {
-  await runner.handle(event.data as { type: string; [key: string]: unknown });
+  let msg;
+  try {
+    msg = validateToWorker(event.data);
+  } catch {
+    self.postMessage({ type: 'error', code: 'CORRUPT', message: 'Malformed decode request' });
+    return;
+  }
+  await runner.handle(msg);
 };

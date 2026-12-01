@@ -1,51 +1,81 @@
 # Security
 
-## Threat model
+Revenant parses user-supplied files from dead software entirely in the browser. Every byte and every
+string derived from a dropped file is treated as hostile. This page lists what is actually enforced,
+where, and how it is tested. Anything not listed here is not claimed.
 
-Revenant parses user-supplied binary files entirely in the browser. Every byte from a dropped file is treated as hostile.
+## Controls in place
 
-| Surface | Threat | Control |
-|---------|--------|---------|
-| File bytes into parsers | Size/dimension bombs, runaway RLE, integer overflow | 64 MB file cap; 16384 px/side, 64 Mpx image cap; 1 M cell spreadsheet cap (SheetJS `sheetRows`); 100 k row ANSI cap; 20 s worker watchdog with terminate/recreate |
-| File-derived strings in the UI | XSS, bidi spoofing, control characters | React text nodes only; `dangerouslySetInnerHTML` banned via ESLint; bidi override characters stripped (U+202A–U+202E, U+2066–U+2069); 256-char cap |
-| Exports | CSV formula injection, HTML injection, filename tricks | CSV cells starting `= + - @ \t \r` prefixed with `'`; no formulas in XLSX; HTML attributes escaped; filenames sanitised; blob URLs revoked |
-| SWF execution | Hostile ActionScript, network calls, JS bridge | Sandboxed iframe (`sandbox="allow-scripts"`); `allowScriptAccess: false`; `allowNetworking: internal`; `maxExecutionDuration` set; CSP `connect-src 'self'` |
-| Third-party code | Known CVEs, malicious updates | Exact version pins; lockfile committed; `npm ci`; `ignore-scripts=true`; `npm audit --audit-level=high` in CI; SHA-256 of vendored WASM in `vendor.lock` |
-| Secrets | Key leaks via bundle or public repo | LLM key only in Vercel env var (no `VITE_` prefix); `.env` gitignored; `.env.example` placeholders only; gitleaks in CI and pre-commit |
-| `/api/note` proxy | Abuse, cost burn, prompt injection | POST only; body ≤ 4 KB; strict zod schema; per-IP rate limit; provider spend cap; kill switch env var; max 200 tokens; 10 s timeout; generic error bodies |
-| postMessage / workers | Spoofed messages | origin + source + zod schema checked on every message |
-| Morgue (IndexedDB) | Sensitive filenames persisted | Metadata only; zod-validated on read; Clear button |
-| Dev-time agent / MCP | Prompt injection via fixture bytes | `revenant-bytes` is read-only, confined to `fixtures/` with `realpathSync` + symlink rejection; hook commands are static strings |
-| Fixtures | Untrusted bytes read by agents and by the app | Self-made only: generated deterministically by `scripts/fixtures/generate.ts`, never downloaded. `fixtures:verify` (CI) re-hashes every file and requires a `verifiedBy` entry, so an unlicensed or altered sample cannot enter the repo unnoticed |
-| Hosting | Missing headers, clickjacking, MIME sniffing | Headers in `vercel.json`; CI check verifies they haven't changed |
+| Surface | Threat | Control (where) | Tested by |
+|---|---|---|---|
+| File size | Memory exhaustion | 64 MB cap from `File.size` before any read (`src/core/probe.ts`) | `src/core/probe.test.ts` |
+| Images (PCX, TGA) | Dimension bombs, RLE overrun | 16384 px per side and 64 Mpx (`images/sniff.ts`); PCX bytes-per-line and scan size checked against the file length before allocating; TGA length checked before allocating; RLE stops at the declared size | `images/decode.test.ts` (16384² bomb rejected in < 500 ms), fuzz |
+| Spreadsheets (SYLK, DBF) | Cell bombs, huge coordinates | 1,000,000-cell grid area; rows ≤ 1,048,576 and columns ≤ 16,384; larger grids are truncated with a loss, not iterated (`spreadsheet/decode.ts`); the View renders at most 500 × 64 cells | `spreadsheet/decode.test.ts`, fuzz |
+| ANSI | Row bombs, escape-sequence bombs | 100,000 rows, 1,000 columns, 1,000,000 cells, 4 KB per escape sequence, 64 saved cursors (`ansi/decode.ts`) | `ansi/decode.test.ts`, fuzz |
+| Tracker (MOD) | Render loops, memory | Render capped at 10 minutes (within the 20-minute WAV rule); typed PCM buffer; pattern and sample data checked against the file length | `tracker/*.test.ts`, fuzz on the parser plus a full-decode pass |
+| SWF header | Inflation bomb | Only the first 64 decompressed bytes are inflated to read frame facts, whatever the header declares | fuzz test with a CWS declaring 4 GB |
+| Decoding | Runaway handlers | Web Worker with a 20 s watchdog; on timeout, cancel, crash or a malformed reply the worker is terminated and recreated; one decode at a time (`src/core/worker-client.ts`) | `src/core/worker-client.test.ts` |
+| Parser errors | Crashes, leaked internals | Decoders throw `RevenantError`; any other error becomes "Internal error". The UI shows only `RevenantError` text, never `error.message` from other errors or stack traces | fuzz (only `RevenantError` allowed), App tests |
+| Worker messages | Spoofed or malformed messages | Strict hand-written validators in both directions (`src/core/worker-messages.ts`); progress clamped | `worker-messages.test.ts` |
+| File-derived strings | XSS, bidi spoofing, control characters | React text nodes only; `dangerouslySetInnerHTML`, `innerHTML`, `eval`, `new Function` are lint errors. Facts, losses, evidence, notes, cell text and filenames are stripped of C0/C1 controls and bidi overrides (U+202A–U+202E, U+2066–U+2069) and capped at 256 characters; facts are copied into a prototype-free object | `sanitise.test.ts`, `spreadsheet/decode.test.ts` |
+| CSV export | Formula injection | Text cells starting with `= + - @`, tab or CR get a leading `'` | `spreadsheet/exporters.test.ts` |
+| Downloads | Filename tricks, leaked object URLs | Filenames sanitised; blob URLs revoked one second after the click | — |
+| SWF execution | Hostile ActionScript, exfiltration, phishing navigation | See "Flash sandbox" below | `scripts/e2e-browser.mjs` |
+| Morgue (IndexedDB) | Persisted file data, poisoned records | Stores metadata only (name, size, SHA-256, format, time); writes copy only those fields; reads are validated with a zod schema and unknown keys are dropped (`src/core/morgue.ts`). Falls back to memory if IndexedDB is blocked. A Clear button sits under the drop zone | `morgue.test.ts`, `morgue-store.test.ts`, browser e2e |
+| Archaeologist note (`/api/note`) | Cost burn, abuse, prompt injection, data leakage | See "Archaeologist note" below | `server/note.test.ts`, `note-client.test.ts`, browser e2e |
+| Third-party code | Known CVEs, tampered vendored files | Exact version pins, committed lockfile, `npm ci`, `ignore-scripts=true`; Ruffle hashes in `vendor.lock` checked by `scripts/check-vendor.js`; no runtime loads from other hosts | CI |
+| Secrets | Key leaks | The only secrets are the optional note settings, held in Vercel environment variables (never `VITE_`). `.env*` ignored; `.env.example` has placeholders only; gitleaks runs in CI and in the opt-in pre-commit hook (`git config core.hooksPath .githooks`; it blocks the commit if gitleaks is not installed) | CI |
+| Hosting | Missing headers, clickjacking, MIME sniffing | Headers in `vercel.json`; `scripts/check-headers.js` fails CI if any header or rule changes | CI |
+| Dev-time agent / MCP | Prompt injection, path traversal | `revenant-bytes` is read-only, confined to `fixtures/` with `realpathSync` plus symlink rejection, 64 MB read cap; hook commands are static strings | — |
 
-## Known limits
+## Flash sandbox (blueprint 18.4)
 
-- **Flash fidelity:** Ruffle's ActionScript 3 coverage is partial. Affected movies show a loss notice. See handler spec for details.
-- **Flash sandbox:** the preferred path is a sandboxed iframe; if that path fails, the fallback is a same-origin Ruffle player with equivalent CSP and Ruffle options. Any downgrade is recorded here.
-- **ANSI blink:** blink rendering is a UI-only effect; it does not affect parsing or export.
+- The SWF plays only in `/sandbox/flash.html`, framed with `sandbox="allow-scripts"` (no `allow-same-origin`, popups, forms or top navigation). The frame has an opaque origin, so it cannot read the app's DOM, storage or cookies.
+- The app sends the bytes by `postMessage` after the frame reports ready. The app accepts replies only from that frame's window, with origin `"null"` and an exact schema (`parseSandboxMessage`). The frame accepts SWF bytes only from its parent window and the app origin.
+- Ruffle options: `allowScriptAccess: false`, `allowNetworking: 'internal'`, `openUrlMode: 'deny'`, `maxExecutionDuration: 15`, `allowFullscreen: false`.
+- `allowNetworking: 'internal'` does **not** stop network access in the pinned Ruffle 0.8.0: AVM1 `loadVariables` still reached a same-origin server in the isolation harness (`spike/ruffle-isolation/README.md`). The real boundary is CSP: the frame plays a built-in blank movie to load the WASM, then adds a second policy, `connect-src 'none'`, before any user SWF runs.
+- Headers for `/sandbox/*`: its own CSP (`frame-ancestors 'self'`, `style-src 'self' 'unsafe-inline'` for Ruffle's shadow-DOM styles, `connect-src 'self'` only until the lock). `/ruffle/*` is served with `Access-Control-Allow-Origin: *` and `Cross-Origin-Resource-Policy: cross-origin`, because the opaque-origin frame must load it. These files are public static assets.
+
+Browser evidence (headless Chrome 158.0.8127.88, production build served with these headers, `node scripts/e2e-browser.mjs`, 2026-11-30): 22/22 checks passed.
+- All 14 fixtures decode through the real worker with no CSP violations or console errors in the app.
+- A static SWF renders inside the sandbox (80,640 pixels of the expected orange).
+- Ruffle never loads in the app document.
+- The NET-01 probe (`loadVariables` to the same origin) is blocked by `connect-src` and never reaches the server.
+- NAV-01 (`getURL` to `_top`) leaves the top page unchanged.
+- POP-01 (`getURL` to `_blank`) opens no tab.
+- The app makes no requests to other hosts.
+
+## Archaeologist note (blueprint 18.5, rule 18)
+
+- **Client** (`src/ui/flow/note-client.ts`, Embalm panel). A local note built from the format metadata is always shown and needs no network. The AI note is sent only when the user ticks the consent box, which says metadata leaves the browser, and then presses the button. The request is one same-origin POST containing the format id, fidelity and allow-listed short facts. It never contains file bytes, filenames, hashes or losses (checked in the browser e2e). On any failure the local note stays and the UI says the AI note is unavailable.
+- **Server** (`api/note.ts`). The endpoint is off unless `NOTE_ENABLED=true` and every setting exists (HTTPS model URL, model, key, Upstash URL and token). Without the shared rate-limit store it refuses to call the model (fails closed).
+  - Requests: POST only, `application/json` only, at most 4 KB (streamed and capped), strict zod schema (format enum, allow-listed fact keys, 64-character strings, bounded numbers, no extra keys). The Origin must equal the deployment origin, and `null` (for example the Flash sandbox) is refused.
+  - Rate limiting and cache: per-IP rate limit in Upstash with the IP hashed, default 20 per hour; responses cached by payload hash for a day.
+  - Model call: the system prompt, model, `max_tokens: 200` and temperature are fixed on the server. File-derived strings go in a JSON `data` field with control characters stripped, and the prompt tells the model to ignore instructions inside them. No tools; 10 s timeout.
+  - Responses: plain text with control and bidi characters stripped, at most 600 characters, rendered as text. Errors are generic, and nothing is logged.
+- Set a spend cap at the model provider. `NOTE_ENABLED` is the kill switch.
+
+## Known gaps (not done)
+
+- **Not yet tested:** Flash sockets (XMLSocket), sound and image loading from SWFs, `LocalConnection`, ExternalInterface, AS3 `navigateToURL`, and SWF execution-limit behaviour. `connect-src 'none'` should cover fetch, XHR and WebSocket, but this is browser-verified only for the AVM1 `loadVariables` path.
+- **`/api/note` against a real provider and real Upstash** has not been run. Unit tests mock both. The Upstash REST pipeline format follows its documentation (verify).
+- **Abort inside long decodes:** ANSI and tracker yield to the event loop; the other decoders do not. Cancel still works, because the client terminates the worker immediately.
+- **Browsers:** only Chrome 158 has been tested.
+- **Vercel itself:** headers and the function were exercised on a local server that imitates Vercel's matching (path-to-regexp v6 accepts the `(?!...)` lookahead used here). Check the headers on the first real deployment.
 
 ## Reporting a vulnerability
 
-Open a GitHub issue marked **[SECURITY]**. For sensitive reports email the repository owner directly (address in the GitHub profile). Please include steps to reproduce, the file type, and the browser version.
+Open a GitHub issue marked **[SECURITY]** without exploit details, and the maintainer will arrange a private channel. Include the file type, browser version and steps to reproduce.
 
-## CI security checks
+## CI security checks (`.github/workflows/ci.yml`)
 
-- `npm audit --audit-level=high` — fails the build on high or critical findings
-- `eslint` with `no-unsanitized`, `react/no-danger`, `no-eval`, `no-new-func` — lint errors block merge
-- gitleaks secret scan — runs on every push and PR
-- CSP header check — `scripts/check-headers.js` reads `vercel.json` and fails if the CSP changes
+- `npm run lint`: `react/no-danger`, `no-unsanitized/method`, `no-unsanitized/property`, `no-eval`, `no-new-func` are errors.
+- `npm test`: includes fuzz-lite (1,000 mutations per fixture), the cap tests and the CSV injection test.
+- `npm audit --audit-level=high`: blocking, all dependencies.
+- `scripts/check-headers.js`: every header rule in `vercel.json`, plus `installCommand: npm ci`.
+- `scripts/check-vendor.js`: vendored Ruffle hashes.
+- gitleaks: on every push and PR to `main`.
 
-## Known audit findings (accepted, dev-only)
+## Audit status
 
-These findings remain in `npm audit` output. None ship to users in the browser bundle; all are in dev dependencies that run only on the developer's machine or in CI.
-
-| Package | Advisory | Severity | Dev-only? | Status |
-|---------|----------|----------|-----------|--------|
-| `tinypool` (via `vitest`) | GHSA-5gmw-xhrv-c9v3, GHSA-85c8-ppgw-ccpr | ~~Critical~~ | ✅ Dev | **Resolved** via `overrides.tinypool=2.2.0` in package.json. `npm ls tinypool` shows a single `2.2.0 overridden`. |
-| `vitest <=4.1.10`, `@vitest/mocker <=4.1.11` | GHSA-82fw-gwwq-j7x9 (path traversal via mocker redirect), GHSA-5xrq-8626-4rwp (UI server arbitrary file read) | Critical | ✅ Dev — the mocker redirect advisory requires Vitest's browser-mode mock server to be reachable; we do not run `vitest --ui` or browser mode. The UI server advisory is irrelevant unless `vitest --ui` is started. Neither is in CI or the production build. **Never run `vitest --ui` or browser mode; these are the conditions the dev-only critical findings depend on.** | Accepted. Fix requires vitest v5 (a major bump). Will revisit when v5 stabilises. |
-| `vite <=6.4.3`, `esbuild <=0.24.2` | GHSA-67mh-4wv8-2f99 (dev server CORS) + 7 others against vite (see `npm audit` for full list) | **High** (vite), Moderate (esbuild) | ✅ Dev — all affect the Vite dev server (`npm run dev`), not the production build. An attacker on the same machine could reach the dev server. Do not run `npm run dev` on untrusted networks. | Accepted. Fix requires vite v7 (major bump). |
-| `glob 9–14`, `minimatch 7–11`, `test-exclude` | GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249 | Moderate | ✅ Dev — transitive via `@vitest/coverage-v8`. | Accepted. Fixed by the same vitest v5 bump above. |
-| `zod <4.6.6` | GHSA-mrhx-c7xc-m3w5 (memory exhaustion on oversized constrained collections) | High | ✅ Dev — `zod` is a dependency of the `revenant-bytes-mcp` workspace package, which runs only at dev time on the developer's machine. It is not in the browser bundle (`npm audit --omit=dev` flags only this). | Accepted. Fix requires zod v4 (major bump). MCP SDK supports both `^3.25` and `^4.0`; will upgrade when zod v4 API is confirmed stable in MCP usage. The MCP server is never exposed to the network. |
-
-**How we handle `npm audit --audit-level=high` in CI:** the CI gate runs `npm audit --audit-level=high`. The zod high finding causes CI to fail on `npm audit` but not on `npm audit --omit=dev`. Until the zod finding is resolved, the CI audit step uses `--omit=dev` to gate only on production-reachable findings. If a production dependency ever develops a high or critical finding, CI will fail and block merge.
+`npm audit` and `npm audit --omit=dev` both report **0 vulnerabilities** (2026-11-30). The earlier dev-only findings were fixed by these upgrades: Vitest 2.1.9 to 4.1.12 (with coverage-v8), Vite 5.4.21 to 7.3.8, `@vitejs/plugin-react` 4.7.0 to 5.2.0, and zod 3.25.76 to 4.6.7. Vitest 5 and Vite 8 were not used, because Vitest 5 drops Node 20, which CI still tests.

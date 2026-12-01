@@ -18,32 +18,20 @@ import { hasAnsiSauce, parseSauce } from './sniff.ts';
 
 const DEFAULT_COLS = 80;
 const DEFAULT_ROWS = 24;
+/** Security caps (contract rule 1). */
+export const MAX_ROWS = 100_000;
+export const MAX_COLS = 1_000;
+/** Each cell is a JS object, so this bounds memory (~12,500 rows at 80 columns). */
+export const MAX_CELLS = 1_000_000;
+export const MAX_ESCAPE_BYTES = 4096;
 
-/** CP437 byte -> glyph for the byte values used by the fixtures. */
-const CP437_GLYPHS: Record<number, string> = {
-  0xc9: '╔',
-  0xbb: '╗',
-  0xbc: '╝',
-  0xc8: '╚',
-  0xcd: '═',
-  0xba: '║',
-  0xcc: '╠',
-  0xb9: '╣',
-  0xb0: '░',
-  0xb1: '▒',
-  0xb2: '▓',
-  0xdb: '█',
-  0xdf: '▀',
-  0xdc: '▄',
-  0xfa: '·',
-};
+/** Full CP437 upper half (0x80..0xFF). */
+const CP437_HIGH =
+  'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐' +
+  '└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u00A0';
 
 function cp437Char(byte: number): string {
-  const mapped = CP437_GLYPHS[byte];
-  if (mapped !== undefined) {
-    return mapped;
-  }
-  return String.fromCharCode(byte);
+  return byte < 0x80 ? String.fromCharCode(byte) : (CP437_HIGH[byte - 0x80] ?? '?');
 }
 
 export interface AnsiCell {
@@ -84,8 +72,16 @@ function applySgr(
       state.blink = false;
     } else if (p === 1) {
       state.bold = true;
-    } else if (p === 2) {
+    } else if (p === 5) {
       state.blink = true;
+    } else if (p === 22) {
+      state.bold = false;
+    } else if (p === 25) {
+      state.blink = false;
+    } else if (p === 39) {
+      state.fg = 'default';
+    } else if (p === 49) {
+      state.bg = 'default';
     } else if (p >= 30 && p <= 37) {
       state.fg = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white'][p - 30];
     } else if (p >= 40 && p <= 47) {
@@ -98,24 +94,55 @@ function applySgr(
   }
 }
 
-function parseGrid(bytes: Uint8Array, artEnd: number, cols: number, rows: number): AnsiCellGrid {
-  const cells: AnsiCell[][] = [];
-  for (let r = 0; r < rows; r += 1) {
-    const rowCells: AnsiCell[] = [];
-    for (let c = 0; c < cols; c += 1) {
-      rowCells.push({ char: ' ', fg: 'default', bg: 'default', bold: false, blink: false });
-    }
-    cells.push(rowCells);
+const blankCell = (): AnsiCell => ({ char: ' ', fg: 'default', bg: 'default', bold: false, blink: false });
+const MAX_SAVED_CURSORS = 64;
+const YIELD_EVERY_BYTES = 65536;
+
+function checkAbort(ctx: DecodeContext): void {
+  if (ctx.signal.aborted) {
+    throw new RevenantError('ABORTED', 'Decode aborted');
   }
+}
+
+/** Yields to the event loop so a worker can receive its abort message mid-decode. */
+const yieldToEventLoop = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+async function parseGrid(
+  bytes: Uint8Array,
+  artEnd: number,
+  cols: number,
+  initialRows: number,
+  ctx: DecodeContext,
+): Promise<{ grid: AnsiCellGrid; unsupported: Set<string>; skippedControls: number }> {
+  const cells: AnsiCell[][] = [];
+  const unsupported = new Set<string>();
+  let skippedControls = 0;
+  const makeRow = (): AnsiCell[] => Array.from({ length: cols }, blankCell);
+  /** Grows the grid so `r` is addressable; throws TOO_LARGE past the row and cell caps. */
+  const ensureRow = (r: number): void => {
+    if (r >= MAX_ROWS || (r + 1) * cols > MAX_CELLS) {
+      throw new RevenantError('TOO_LARGE', `ANSI art exceeds the ${MAX_ROWS}-row or ${MAX_CELLS}-cell limit`);
+    }
+    while (cells.length <= r) cells.push(makeRow());
+  };
+  ensureRow(initialRows - 1);
 
   const state = { fg: 'default', bg: 'default', bold: false, blink: false };
   const saved: Array<{ row: number; col: number } & typeof state> = [];
   let row = 0;
   let col = 0;
+  let nextYield = YIELD_EVERY_BYTES;
 
   let i = 0;
   while (i < artEnd) {
+    if (i >= nextYield) {
+      nextYield = i + YIELD_EVERY_BYTES;
+      await yieldToEventLoop();
+      checkAbort(ctx);
+      ctx.progress(i / artEnd, 'parsing');
+    }
     const b = bytes[i] ?? 0;
+    if (b === 0x1a) break; // DOS EOF marker: art ends here
     if (b === 0x1b) {
       if (i + 1 >= artEnd) break;
       if ((bytes[i + 1] ?? 0) !== 0x5b) {
@@ -124,53 +151,49 @@ function parseGrid(bytes: Uint8Array, artEnd: number, cols: number, rows: number
       }
       let j = i + 2;
       let finalByte = -1;
-      let paramStr = '';
       while (j < artEnd) {
         const c = bytes[j] ?? 0;
         if (c >= 0x40 && c <= 0x7e) {
           finalByte = c;
           break;
         }
-        paramStr += String.fromCharCode(c);
+        if (j - i > MAX_ESCAPE_BYTES) {
+          throw new RevenantError('TOO_LARGE', `ANSI escape sequence longer than ${MAX_ESCAPE_BYTES} bytes`);
+        }
         j += 1;
       }
-      const params = paramStr.split(';').map((p) => parseInt(p, 10) || 0);
+      let paramStr = '';
+      for (let k = i + 2; k < j; k += 1) paramStr += String.fromCharCode(bytes[k] ?? 0);
+      const params = paramStr.split(';').map((p) => Math.min(parseInt(p, 10) || 0, MAX_ROWS));
+      const count = Math.max(1, params[0] || 1);
 
       if (finalByte === 0x6d) {
         applySgr(params, state);
       } else if (finalByte === 0x48 || finalByte === 0x66) {
-        const r = params[0] || 1;
-        const c = params[1] || 1;
-        row = Math.min(Math.max(r, 1), rows) - 1;
-        col = Math.min(Math.max(c, 1), cols) - 1;
+        row = Math.max(params[0] || 1, 1) - 1;
+        col = Math.min(Math.max(params[1] || 1, 1), cols) - 1;
+        ensureRow(row);
       } else if (finalByte === 0x41) {
-        row = Math.max(0, row - 1);
+        row = Math.max(0, row - count);
       } else if (finalByte === 0x42) {
-        row = Math.min(rows - 1, row + 1);
+        row += count;
+        ensureRow(row);
       } else if (finalByte === 0x43) {
-        col = Math.min(cols - 1, col + 1);
+        col = Math.min(cols - 1, col + count);
       } else if (finalByte === 0x44) {
-        col = Math.max(0, col - 1);
+        col = Math.max(0, col - count);
       } else if (finalByte === 0x4a) {
-        const mode = params[0] || 0;
-        if (mode === 2) {
-          for (let r = 0; r < rows; r += 1) {
-            for (let c = 0; c < cols; c += 1) {
-              cells[r][c] = { char: ' ', fg: 'default', bg: 'default', bold: false, blink: false };
-            }
-          }
+        if ((params[0] || 0) === 2) {
+          for (let r = 0; r < cells.length; r += 1) cells[r] = makeRow();
+          row = 0;
+          col = 0;
         }
       } else if (finalByte === 0x4b) {
-        const mode = params[0] || 0;
-        if (mode === 0 && row >= 0 && row < rows) {
-          for (let c = col; c < cols; c += 1) {
-            if (c >= 0 && c < cols) {
-              cells[row][c] = { char: ' ', fg: 'default', bg: 'default', bold: false, blink: false };
-            }
-          }
+        if ((params[0] || 0) === 0) {
+          for (let c = col; c < cols; c += 1) cells[row]![c] = blankCell();
         }
       } else if (finalByte === 0x73) {
-        saved.push({ row, col, ...state });
+        if (saved.length < MAX_SAVED_CURSORS) saved.push({ row, col, ...state });
       } else if (finalByte === 0x75) {
         const s = saved.pop();
         if (s) {
@@ -181,32 +204,51 @@ function parseGrid(bytes: Uint8Array, artEnd: number, cols: number, rows: number
           state.bold = s.bold;
           state.blink = s.blink;
         }
+      } else if (finalByte >= 0) {
+        unsupported.add(String.fromCharCode(finalByte));
       }
       i = finalByte >= 0 ? Math.min(j + 1, artEnd) : artEnd;
       continue;
     }
 
-    const c = bytes[i] ?? 0;
-    if (c >= 0x20 && c <= 0xff) {
-      if (row >= 0 && row < rows && col >= 0 && col < cols) {
-        cells[row][col] = {
-          char: cp437Char(c),
-          fg: state.fg,
-          bg: state.bg,
-          bold: state.bold,
-          blink: state.blink,
-        };
-      }
-      col += 1;
+    if (b === 0x0d) {
+      col = 0;
+    } else if (b === 0x0a) {
+      row += 1;
+      ensureRow(row);
+    } else if (b >= 0x20) {
+      // Deferred wrap: a full-width line does not create an empty row by itself.
       if (col >= cols) {
         col = 0;
-        row = row + 1 >= rows ? rows - 1 : row + 1;
+        row += 1;
+        ensureRow(row);
       }
+      cells[row]![col] = {
+        char: cp437Char(b),
+        fg: state.fg,
+        bg: state.bg,
+        bold: state.bold,
+        blink: state.blink,
+      };
+      col += 1;
+    } else if (b !== 0x09 && b !== 0x00) {
+      skippedControls += 1;
     }
     i += 1;
   }
 
-  return { cols, rows, cells };
+  return { grid: { cols, rows: cells.length, cells }, unsupported, skippedControls };
+}
+
+/** Bytes occupied by the SAUCE record plus its optional COMNT block (5 + 64 per line). */
+function sauceTrailerLength(bytes: Uint8Array): number {
+  const commentLines = bytes[bytes.length - 128 + 104] ?? 0;
+  const commentStart = bytes.length - 128 - 5 - commentLines * 64;
+  if (commentLines > 0 && commentStart >= 0) {
+    const tag = String.fromCharCode(...bytes.subarray(commentStart, commentStart + 5));
+    if (tag === 'COMNT') return 128 + 5 + commentLines * 64;
+  }
+  return 128;
 }
 
 /**
@@ -226,17 +268,29 @@ export async function decodeAnsi(bytes: Uint8Array, ctx: DecodeContext): Promise
     throw new RevenantError('CORRUPT', 'SAUCE record structure is invalid');
   }
 
-  const artEnd = hasSauce ? bytes.length - 128 - 1 : bytes.length;
-  const cols = sauce?.tInfo1 ?? DEFAULT_COLS;
-  const rows = sauce?.tInfo2 ?? DEFAULT_ROWS;
-  const grid = parseGrid(bytes, artEnd, cols, rows);
+  const artEnd = hasSauce ? bytes.length - sauceTrailerLength(bytes) : bytes.length;
+  // SAUCE 0 means "use the default"; anything above the caps is refused before allocation.
+  const cols = sauce?.tInfo1 || DEFAULT_COLS;
+  const rows = Math.max(1, sauce?.tInfo2 || DEFAULT_ROWS);
+  if (cols > MAX_COLS || rows > MAX_ROWS || cols * rows > MAX_CELLS) {
+    throw new RevenantError('TOO_LARGE', `SAUCE declares ${cols}x${rows}, above the ANSI size limit`);
+  }
+  const { grid, unsupported, skippedControls } = await parseGrid(bytes, artEnd, cols, rows, ctx);
 
   ctx.progress(1, 'parsed');
 
+  const losses: string[] = [];
+  if (unsupported.size > 0) {
+    losses.push(`escape sequences ignored: ${[...unsupported].sort().join(' ')}`);
+  }
+  if (skippedControls > 0) {
+    losses.push(`${skippedControls} control byte(s) not drawn (CP437 glyphs 0x01-0x1F are not mapped)`);
+  }
+
   return {
     payload: grid,
-    facts: { cols, rows },
-    fidelity: 'full',
-    losses: [],
+    facts: { cols: grid.cols, rows: grid.rows },
+    fidelity: losses.length > 0 ? 'partial' : 'full',
+    losses,
   };
 }

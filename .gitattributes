@@ -6,3 +6,6 @@
 *.mod binary
 *.ans binary
 *.dbf binary
+
+# Vendored third-party files are pinned by SHA-256 in vendor.lock: never convert their line endings.
+public/ruffle/** -text

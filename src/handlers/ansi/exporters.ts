@@ -79,55 +79,50 @@ function crc32(data: Uint8Array): number {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
+// Chunk layout: length (4) | type (4) | data | CRC over type+data (4).
 function chunk(type: string, data: Uint8Array): Uint8Array {
   const typeBytes = new TextEncoder().encode(type);
-  const crc = crc32(concatBytes(u32be(data.length), concatBytes(typeBytes, data)));
+  const crc = crc32(concatBytes(typeBytes, data));
   const out = new Uint8Array(4 + 4 + data.length + 4);
-  let o = 0;
-  out[o++] = (data.length >>> 24) & 0xff;
-  out[o++] = (data.length >>> 16) & 0xff;
-  out[o++] = (data.length >>> 8) & 0xff;
-  out[o++] = data.length & 0xff;
+  out.set(u32be(data.length), 0);
   out.set(typeBytes, 4);
   out.set(data, 8);
-  const crcBytes = u32be(crc);
-  out[o++] = crcBytes[0];
-  out[o++] = crcBytes[1];
-  out[o++] = crcBytes[2];
-  out[o++] = crcBytes[3];
+  out.set(u32be(crc), 8 + data.length);
   return out;
 }
 
+const MAX_STORED_BLOCK = 65535;
+
+/** zlib stream of stored deflate blocks, each at most 65535 bytes, then Adler-32 (big-endian). */
 function zlibStored(data: Uint8Array): Uint8Array {
-  const len = data.length;
-  const nlen = (~len) & 0xffff;
-  const block = new Uint8Array(5);
-  block[0] = 0x01; // BFINAL=1, BTYPE=00 (stored)
-  block[1] = len & 0xff;
-  block[2] = (len >>> 8) & 0xff;
-  block[3] = nlen & 0xff;
-  block[4] = (nlen >>> 8) & 0xff;
+  const blockCount = Math.max(1, Math.ceil(data.length / MAX_STORED_BLOCK));
+  const out = new Uint8Array(2 + blockCount * 5 + data.length + 4);
+  out[0] = 0x78;
+  out[1] = 0x01;
+  let o = 2;
+  for (let block = 0; block < blockCount; block += 1) {
+    const start = block * MAX_STORED_BLOCK;
+    const end = Math.min(data.length, start + MAX_STORED_BLOCK);
+    const len = end - start;
+    const nlen = (~len) & 0xffff;
+    out[o] = block === blockCount - 1 ? 0x01 : 0x00;
+    out[o + 1] = len & 0xff;
+    out[o + 2] = (len >>> 8) & 0xff;
+    out[o + 3] = nlen & 0xff;
+    out[o + 4] = (nlen >>> 8) & 0xff;
+    out.set(data.subarray(start, end), o + 5);
+    o += 5 + len;
+  }
   let a = 1;
   let b = 0;
-  for (let i = 0; i < len; i += 1) {
+  for (let i = 0; i < data.length; i += 1) {
     a = (a + data[i]!) % 65521;
     b = (b + a) % 65521;
   }
-  const adler = new Uint8Array(4);
-  adler[0] = ((a + (b << 16)) >>> 24) & 0xff;
-  adler[1] = ((a + (b << 16)) >>> 16) & 0xff;
-  adler[2] = ((a + (b << 16)) >>> 8) & 0xff;
-  adler[3] = (a + (b << 16)) & 0xff;
-  const out = new Uint8Array(2 + 5 + len + 4);
-  let o = 0;
-  out[o++] = 0x78;
-  out[o++] = 0x01;
-  out.set(block, 2);
-  out.set(data, 7);
-  out[o++] = adler[0];
-  out[o++] = adler[1];
-  out[o++] = adler[2];
-  out[o++] = adler[3];
+  out[o] = (b >>> 8) & 0xff;
+  out[o + 1] = b & 0xff;
+  out[o + 2] = (a >>> 8) & 0xff;
+  out[o + 3] = a & 0xff;
   return out;
 }
 

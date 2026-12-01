@@ -191,3 +191,117 @@ export function buildSwfFixtures(): GeneratedFixture[] {
     },
   ];
 }
+
+/**
+ * Builds the harness-only, single-frame static rendering baseline.
+ * This is deliberately separate from buildSwfFixtures() so the existing
+ * FWS/CWS fixture bytes and manifest inputs remain unchanged.
+ */
+export function buildStaticVisualSwfFixture(): Uint8Array {
+  const shapeId = u16le(1);
+  const shapeBounds = rect(0, 2240, 0, 1600);
+  const styles = u8(1, 0x00, 0xff, 0x60, 0x00, 0);
+  const records = new BitWriter();
+  records.write(1, 4).write(0, 4);
+  records.write(0, 1).write(0, 1).write(0, 1).write(1, 1).write(0, 1).write(1, 1);
+  records.write(11, 5).write(0, 11).write(0, 11).write(1, 1);
+  const edges: Array<[number, number]> = [[2240, 0], [0, 1600], [-2240, 0], [0, -1600]];
+  for (const [dx, dy] of edges) {
+    records.write(1, 1).write(1, 1).write(11, 4).write(1, 1).write(dx, 13).write(dy, 13);
+  }
+  records.write(0, 6);
+  const shape = tag(2, concatBytes(shapeId, shapeBounds, styles, records.toBytes()));
+
+  const placementMatrix = new BitWriter();
+  placementMatrix.write(0, 1).write(0, 1).write(10, 5).write(480, 10).write(400, 10);
+  const placement = tag(26, concatBytes(u8(0x06), u16le(1), u16le(1), placementMatrix.toBytes()));
+  const body = concatBytes(
+    rect(0, 3200, 0, 2400),
+    u16le(FRAME_RATE_24),
+    u16le(1),
+    tag(9, u8(8, 16, 32)),
+    shape,
+    placement,
+    tag(1, new Uint8Array(0)),
+    tag(0, new Uint8Array(0)),
+  );
+  return concatBytes(ascii('FWS'), u8(6), u32le(8 + body.length), body);
+}
+
+interface Avm1ProbeSpec {
+  id: string;
+  url: string;
+  target?: string;
+  operation: 'geturl2-load-vars' | 'geturl';
+}
+
+function avm1LongAction(opcode: number, operand: Uint8Array): Uint8Array {
+  return concatBytes(u8(opcode), u16le(operand.length), operand);
+}
+
+function avm1PushString(value: string): Uint8Array {
+  return avm1LongAction(0x96, concatBytes(u8(0), ascii(value), u8(0)));
+}
+
+function avm1Trace(value: string): Uint8Array {
+  return concatBytes(avm1PushString(value), u8(0x26));
+}
+
+function avm1ProbeMovie(spec: Avm1ProbeSpec): Uint8Array {
+  const markerBefore = avm1Trace(`${spec.id}:before`);
+  const markerAfter = avm1Trace(`${spec.id}:after`);
+  let operation: Uint8Array;
+  if (spec.operation === 'geturl2-load-vars') {
+    // Push URL, resolve the root movie object, then ActionGetURL2 GET + LoadVariablesFlag.
+    // The pinned interpreter has a TODO for complete flag support; browser outcome remains empirical.
+    operation = concatBytes(
+      avm1PushString(spec.url),
+      avm1PushString('_root'),
+      u8(0x1c),
+      avm1LongAction(0x9a, u8(0x81)),
+    );
+  } else {
+    if (spec.target === undefined) throw new Error(`${spec.id} ActionGetURL target is required`);
+    operation = avm1LongAction(0x83, concatBytes(ascii(spec.url), u8(0), ascii(spec.target), u8(0)));
+  }
+  const actions = concatBytes(markerBefore, operation, markerAfter, u8(0));
+  const doAction = tag(12, actions);
+  const body = concatBytes(
+    rect(0, 160 * 20, 0, 120 * 20),
+    u16le(FRAME_RATE_24),
+    u16le(1),
+    doAction,
+    tag(1, new Uint8Array(0)),
+    tag(0, new Uint8Array(0)),
+  );
+  return concatBytes(ascii('FWS'), u8(6), u32le(8 + body.length), body);
+}
+
+/** Builds self-authored, controlled AVM1 probe movies for the disposable browser harness only. */
+export function buildAvm1SecurityProbeFixtures(): GeneratedFixture[] {
+  const probes: Avm1ProbeSpec[] = [
+    {
+      id: 'NET-01',
+      url: 'http://127.0.0.1:8791/probe/avm1-net-01?token=net01-7f3c',
+      operation: 'geturl2-load-vars',
+    },
+    {
+      id: 'NAV-01',
+      url: 'http://127.0.0.1:8791/probe/avm1-nav-01?token=nav01-5a91',
+      target: '_top',
+      operation: 'geturl',
+    },
+    {
+      id: 'POP-01',
+      url: 'http://127.0.0.1:8791/probe/avm1-pop-01?token=pop01-c284',
+      target: '_blank',
+      operation: 'geturl',
+    },
+  ];
+  return probes.map(probe => ({
+    path: `spike/ruffle-isolation/fixtures/probes/${probe.id.toLowerCase()}.swf`,
+    formatId: 'swf',
+    bytes: avm1ProbeMovie(probe),
+    notes: `${probe.id} self-authored SWF v6 AVM1 security probe for the disposable harness; loopback destination only.`,
+  }));
+}

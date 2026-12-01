@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; frame-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Ruffle 0.8.0 isolation harness</title>
+  <link rel="stylesheet" href="/harness/style.css">
+  <script src="/harness/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>Ruffle 0.8.0 isolation harness</h1>
+    <p class="warning">Disposable manual experiment. Security probes are self-authored AVM1 operations and use loopback-only destinations; browser behavior still requires manual observation.</p>
+    <section aria-labelledby="controls-heading">
+      <h2 id="controls-heading">Player controls</h2>
+      <label for="csp-variant">Player-document CSP experiment</label>
+      <select id="csp-variant">
+        <option value="baseline">Baseline · connect-src 'self'</option>
+        <option value="deny">Diagnostic · connect-src 'none'</option>
+        <option value="paths">Path allowlist · runtime and SWF paths</option>
+      </select>
+      <button id="apply-csp">Apply CSP and recreate frame</button>
+      <p>The selected policy applies only to the player document response. The parent CSP and iframe sandbox remain unchanged. The path policy excludes probe endpoints except the explicitly allowed redirect source.</p>
+      <label for="fixture">Existing SWF fixture</label>
+      <select id="fixture">
+        <option value="/fixtures/hello-fws.swf">hello-fws.swf (uncompressed)</option>
+        <option value="/fixtures/hello-cws.swf">hello-cws.swf (zlib compressed)</option>
+      </select>
+      <div class="buttons">
+        <button id="create">Create frame</button>
+        <button id="load" disabled>Load selected SWF</button>
+        <button id="static-baseline" disabled>Load static visual baseline (160×120)</button>
+        <button id="compare-baseline" disabled>Compare rendered pixels</button>
+        <button id="remove" disabled>Remove frame</button>
+      </div>
+      <div class="buttons">
+        <button data-probe="loader">Opaque-frame fetch probe</button>
+        <button data-wasm="standard">Compile standard WASM</button>
+        <button data-wasm="mvp">Compile MVP WASM</button>
+      </div>
+      <h3>AVM1 security probes (fresh frame per run)</h3>
+      <div class="buttons">
+        <button data-security-probe="net-01">Run NET-01 · GetURL2 LoadVariablesFlag</button>
+        <button data-security-probe="nav-01">Run NAV-01 · GetURL target _top</button>
+        <button data-security-probe="pop-01">Run POP-01 · GetURL target _blank</button>
+      </div>
+      <p>These are AVM1 <code>ActionGetURL</code>/<code>ActionGetURL2</code> probes, not AS3 <code>navigateToURL</code> tests. For each run, click Ruffle's play overlay if it appears, then inspect before/after trace markers, the browser's address bar/tabs/popups, Network, Console, and the server request log. The harness reports an inconclusive timeout when evidence is missing.</p>
+      <h3>CSP path and redirect probes</h3>
+      <div class="buttons">
+        <button data-csp-case="net01">Run NET-01 with a per-server token</button>
+        <button data-csp-case="denied">Fetch disallowed probe path</button>
+        <button data-csp-case="query">Fetch allowlisted path with query</button>
+        <button data-csp-case="normalize">Fetch normalized path variant</button>
+        <button data-csp-case="trailing">Fetch allowlisted path with trailing slash</button>
+        <button data-csp-case="redirect">Fetch allowed path that redirects to disallowed path</button>
+      </div>
+      <p>Run these under the path allowlist. Requests stay on 127.0.0.1. A CSP violation is reported in the player event stream; compare it with Network and server logs. NET-01 proves an SWF attempt only when its before/after AVM1 trace markers appear.</p>
+      <p id="status" role="status" aria-live="polite">No frame created.</p>
+    </section>
+    <section aria-labelledby="player-heading">
+      <h2 id="player-heading">Sandboxed player</h2>
+      <div id="frame-host"></div>
+    </section>
+    <section aria-labelledby="events-heading">
+      <h2 id="events-heading">Harness and CSP events</h2>
+      <ol id="events" aria-live="polite"></ol>
+    </section>
+    <p>See spike/ruffle-isolation/README.md for exact policy, interpretation, and manual checklist.</p>
+  </main>
+</body>
+</html>

@@ -66,7 +66,10 @@ export class DecodeRunner {
       const ctx: DecodeContext = {
         signal: this.controller.signal,
         progress: (fraction, note) => {
-          this.deps.post({ type: 'progress', fraction, note });
+          // Clamp: one out-of-range value from a handler must not fail the whole decode.
+          if (!Number.isFinite(fraction)) return;
+          const clamped = Math.min(1, Math.max(0, fraction));
+          this.deps.post({ type: 'progress', fraction: clamped, note });
         },
         filename,
       };

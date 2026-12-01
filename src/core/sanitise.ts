@@ -31,8 +31,12 @@ export function sanitiseFilename(raw: string): string {
   name = name.replace(PATH_SEPARATORS, '');
   name = name.replace(DRIVE_PREFIX, '');
   name = name.replace(COLONS, '');
-  name = name.replace(LEADING_TRAVERSAL, '');
-  name = name.trim();
+  // Trim and strip leading dots/whitespace until stable, so " ..a" and "..a" both become "a".
+  let previous;
+  do {
+    previous = name;
+    name = name.trim().replace(LEADING_TRAVERSAL, '');
+  } while (name !== previous);
 
   if (name.length > MAX_STRING_LENGTH) {
     name = name.slice(0, MAX_STRING_LENGTH);

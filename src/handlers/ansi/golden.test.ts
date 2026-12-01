@@ -15,7 +15,9 @@ import type { DecodeContext } from '../../core/types.ts';
 const BBS_ART = readFileSync(resolve(process.cwd(), 'fixtures/ansi/bbs-art.ans'));
 const DIALUP = readFileSync(resolve(process.cwd(), 'fixtures/ansi/dialup-menu.ans'));
 
-const GOLDEN_BBS_ART_SHA256 = 'b1fbe4a6a616df654de804f3296da84b6c5623110b40945d453682324c9e2a89';
+// Updated 2026-11-30: the previous digest froze a bug where the wrapped last line overwrote row 13
+// ("standards." lost "ndards."). The grid now grows to 14 rows and keeps the text.
+const GOLDEN_BBS_ART_SHA256 = '5760435885218cd97a7c21f8b8d5a3fab21278570a0ca79919cc58bb0386c849';
 const GOLDEN_DIALUP_SHA256 = 'd58502fab607e103da43e34c460901ae3377d841762edc9f68af618d5b1dfa51';
 
 function makeCtx(filename: string): DecodeContext {
