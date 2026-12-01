@@ -314,7 +314,32 @@ await sleep(300);
 const welcomeA11y = { contrast: await audit.contrastAudit(), keyboard: await audit.keyboardAudit() };
 record('contrast welcome: every measured text >= 4.5:1 (3:1 large)', welcomeA11y.contrast.failing.length === 0, welcomeA11y.contrast.failing.length ? welcomeA11y.contrast.failing.slice(0, 4) : { measured: welcomeA11y.contrast.measured, lowest: welcomeA11y.contrast.lowest.map((l) => `${l.ratio} ${l.fg}/${l.bg} "${l.text}"`) });
 record('keyboard welcome: every control reachable by Tab with a visible focus ring', welcomeA11y.keyboard.unreachable.length === 0 && welcomeA11y.keyboard.noRing.length === 0, { stops: welcomeA11y.keyboard.stops, unreachable: welcomeA11y.keyboard.unreachable, noRing: welcomeA11y.keyboard.noRing });
-// Onboarding: press Next until Begin, then Begin.
+// 0b. Phone: every screen change opens at the top, not at the scroll position of the screen before it.
+try {
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }, page);
+  await sleep(400);
+  const scrollY = () => evaluate('Math.round(window.scrollY)');
+  const scrollBottom = (selector) => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)}) || [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === ${JSON.stringify(selector)}); if (!el) return -1; el.scrollIntoView({ block: 'end' }); return Math.round(window.scrollY); })()`);
+  const before = await scrollBottom('Begin');
+  await clickButton('Begin');
+  await waitFor(() => evaluate("!!document.querySelector('input[type=file]')"), 5000, 'drop zone');
+  await sleep(300);
+  const afterBegin = await scrollY();
+  record('phone: Begin opens the drop screen at the top', before > 100 && afterBegin === 0, { scrolledBefore: before, scrollAfter: afterBegin });
+
+  const label = await evaluate("document.querySelector('button[aria-label^=\"Exhume \"]')?.getAttribute('aria-label') ?? null");
+  // Scroll to the very bottom of the drop page, as a user does to reach the last Gallery card.
+  const beforeGallery = await evaluate('(() => { window.scrollTo(0, document.documentElement.scrollHeight); return Math.round(window.scrollY); })()');
+  await evaluate(`document.querySelector('button[aria-label=${JSON.stringify(label)}]').click()`);
+  await waitFor(() => evaluate("!!document.querySelector('main[aria-label=Autopsy]')"), 10000, 'autopsy');
+  await sleep(300);
+  const afterGallery = await scrollY();
+  record('phone: opening a Gallery sample shows the Autopsy from the top', beforeGallery > 100 && afterGallery === 0, { scrolledBefore: beforeGallery, scrollAfter: afterGallery });
+  await clickButton('Exhume another');
+  await waitFor(() => evaluate("!!document.querySelector('input[type=file]')"), 5000, 'drop zone');
+} catch (e) { record('phone scroll position', false, e.message); }
+await send('Emulation.clearDeviceMetricsOverride', {}, page);
+await sleep(300);// Onboarding: press Next until Begin, then Begin.
 for (let i = 0; i < 10; i++) {
   if (await clickButton('Begin')) break;
   await clickButton('Next');

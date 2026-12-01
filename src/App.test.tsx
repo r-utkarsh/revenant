@@ -7,7 +7,7 @@
  * @spec        blueprint §12 (B1 shell, B2 reanimation/gallery/onboarding), DESIGN.md
  */
 
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
 import { readFileSync } from 'node:fs';
@@ -19,6 +19,9 @@ import { InMemoryMorgue } from './core/morgue.ts';
 import { createExhibitCounter } from './ui/flow/exhibit-counter.ts';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+// jsdom does not implement window.scrollTo (it logs "Not implemented" on every call); the App scrolls to the top on each screen.
+window.scrollTo = (() => undefined) as typeof window.scrollTo;
 
 // jsdom 24 does not implement Blob.prototype.arrayBuffer(). Patch it once so
 // intakeFile (which reads file.slice().arrayBuffer()) can read bytes in tests.
@@ -106,6 +109,21 @@ describe('App', () => {
     );
   };
 
+  it('opens every new screen at the top of the page', async () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo');
+    try {
+      await renderApp();
+      await begin();
+      expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+      const afterBegin = scrollTo.mock.calls.length;
+      await click(container.querySelector('button[aria-label="Exhume bbs-art.ans"]'));
+      await waitFor(() => container.querySelector('main[aria-label="Autopsy"]') !== null, 'autopsy');
+      expect(scrollTo.mock.calls.length).toBeGreaterThan(afterBegin);
+      expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+    } finally {
+      scrollTo.mockRestore();
+    }
+  });
   it('starts on the Welcome screen and Begin opens the drop zone with the Gallery and Morgue', async () => {
     await renderApp();
     expect(container.querySelector('main[aria-label="Onboarding"]')).not.toBeNull();
