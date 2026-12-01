@@ -24,18 +24,25 @@ function makeCtx(filename: string, signal?: AbortSignal): DecodeContext {
 }
 
 describe('ansi decode', () => {
-  it('resolves a clean SAUCE fixture with fidelity full, growing past SAUCE rows when text wraps', async () => {
+  it('resolves a clean SAUCE fixture with fidelity full and the SAUCE grid size', async () => {
     const decoded = await decodeAnsi(BBS_ART, makeCtx('bbs-art.ans'));
 
     expect(decoded.fidelity).toBe('full');
     expect(decoded.losses).toEqual([]);
     expect(decoded.payload.cols).toBe(80);
-    // SAUCE declares 13 lines; the last line wraps past column 80, so the grid keeps a 14th row
-    // instead of overwriting row 13 (which used to lose the wrapped text).
-    expect(decoded.payload.rows).toBe(14);
-    expect(decoded.facts).toEqual({ cols: 80, rows: 14 });
-    const lastRow = (decoded.payload.cells[13] ?? []).map((c) => c.char).join('').trimEnd();
-    expect(lastRow).toBe('ndards.');
+    expect(decoded.payload.rows).toBe(13);
+    expect(decoded.facts).toEqual({ cols: 80, rows: 13 });
+    const lastRow = (decoded.payload.cells[12] ?? []).map((c) => c.char).join('').trim();
+    expect(lastRow).toBe('Bulletin: the archive is open. All files verified by 1993 standards.');
+  });
+
+  it('grows past the SAUCE row count when text wraps instead of overwriting the last row', async () => {
+    // A 1-line SAUCE-less art piece whose text is 85 characters wide wraps onto a second row.
+    const decoded = await decodeAnsi(new TextEncoder().encode('x'.repeat(80) + 'tail!'), makeCtx('wrap.ans'));
+    expect(decoded.payload.rows).toBe(24);
+    const row = (r: number): string => (decoded.payload.cells[r] ?? []).map((c) => c.char).join('').trimEnd();
+    expect(row(0)).toBe('x'.repeat(80));
+    expect(row(1)).toBe('tail!');
   });
 
   it('treats CR and LF as line control instead of dropping them', async () => {

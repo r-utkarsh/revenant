@@ -7,7 +7,7 @@
       "formatId": "ansi",
       "source": "self-made by scripts/fixtures/generate.ts (no third-party content)",
       "licence": "self-made by the project; MIT (see LICENSE)",
-      "sha256": "1df6cb9f9f8281b04499d07d93dbfb4248ffeb3136bca7390bae0dd79842d794",
+      "sha256": "afd6a96e4a5ad1add1a6b0d08ebce0cb835a338db86f1134bac7eaeccc83ea34",
       "verifiedBy": "generator-only",
       "notes": "80x13 logon screen; CP437 box drawing and blocks; blink/iCE row; ESC[K; SAUCE v00 with title/author/group; EOF marker before SAUCE."
     },

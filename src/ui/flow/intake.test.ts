@@ -38,7 +38,7 @@ describe('intakeFile', () => {
 
     expect(intake.filename).toBe('bbs-art.ans');
     expect(intake.sizeBytes).toBe(file.size);
-    expect(intake.sha256).toBe('1df6cb9f9f8281b04499d07d93dbfb4248ffeb3136bca7390bae0dd79842d794');
+    expect(intake.sha256).toBe('afd6a96e4a5ad1add1a6b0d08ebce0cb835a338db86f1134bac7eaeccc83ea34');
     expect(intake.bytes.length).toBe(file.size);
 
     const ansi = intake.candidates.find((c) => c.formatId === 'ansi');

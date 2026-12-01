@@ -131,7 +131,7 @@ describe('App', () => {
     await dropFile(new File([new Uint8Array(bytes)], 'bbs-art.ans'));
 
     expect(container.textContent).toContain('bbs-art.ans');
-    expect(container.textContent).toContain('sha 1df6cb9f');
+    expect(container.textContent).toContain('sha afd6a96e');
     expect(container.textContent).toContain('ansi');
     expect(container.textContent).toContain('90%');
     expect(container.textContent).toContain('SAUCE00');

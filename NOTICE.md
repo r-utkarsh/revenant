@@ -25,6 +25,10 @@ Pre-approved additions: SheetJS (verify licence), libopenmpt wrapper.
 
 Fonts are self-hosted in public/fonts/. Record each font's licence here before use.
 
+| Name | Version | Licence | Use |
+|------|---------|---------|-----|
+| font8x8 by Daniel Hepper (from IBM's public-domain VGA fonts via Marcel Sondaar) | commit `8e279d2d864e79128e96188a6b9526cfa3fbfef9`, https://github.com/dhepper/font8x8 | Public domain | 8x8 bitmap glyphs for ASCII and the CP437 upper half, embedded in `src/handlers/ansi/font8x8.ts` (source header SHA-256 values listed there). Draws the ANSI view and PNG export. Two glyphs (U+25A0, U+2219) were drawn for Revenant |
+
 ## Fixtures
 
 All 14 fixtures are **self-made** by `scripts/fixtures/generate.ts` and covered by the

@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { decodeAnsi } from './decode.ts';
 import { inflateSync } from 'node:zlib';
-import { toUnicodeTxt, toSauceJson, encodePng } from './exporters.ts';
+import { toUnicodeTxt, toSauceJson, encodePng, encodePngCompressed } from './exporters.ts';
 import type { Decoded } from '../../core/types.ts';
 import type { AnsiCellGrid } from './decode.ts';
 
@@ -48,7 +48,7 @@ describe('ansi exporters', () => {
     expect(json.magic).toBe('SAUCE00');
     expect(json.version).toBe('00');
     expect(json.grid.cols).toBe(80);
-    expect(json.grid.rows).toBe(14);
+    expect(json.grid.rows).toBe(13);
     expect(json.fidelity).toBe('full');
   });
 
@@ -73,7 +73,7 @@ describe('ansi exporters', () => {
     }
     expect(types).toEqual(['IHDR', 'IDAT', 'IEND']);
     const raw = inflateSync(Buffer.concat(idat));
-    expect(raw.length).toBe(decoded.payload.rows * (1 + decoded.payload.cols * 3));
+    expect(raw.length).toBe(decoded.payload.rows * 16 * (1 + decoded.payload.cols * 8 * 3));
     expect(raw.length).toBeGreaterThan(65535);
   });
 
@@ -88,7 +88,28 @@ describe('ansi exporters', () => {
     // IHDR: width (BE u32 at offset 16) and height (BE u32 at offset 20)
     const width = (png[16]! << 24) | (png[17]! << 16) | (png[18]! << 8) | png[19]!;
     const height = (png[20]! << 24) | (png[21]! << 16) | (png[22]! << 8) | png[23]!;
-    expect(width).toBe(80);
-    expect(height).toBe(14);
+    // 8x16 pixels per cell: 80 columns x 13 rows -> 640 x 208 pixels, not one pixel per cell.
+    expect(width).toBe(640);
+    expect(height).toBe(208);
+  });
+});
+
+describe('ansi compressed png export', () => {
+  it('inflates to exactly the same scanlines as the uncompressed encoder, at a fraction of the size', async () => {
+    const decoded = await decodeAnsi(BBS_ART, makeCtx('bbs-art.ans'));
+    const idatOf = (png: Uint8Array): Buffer => {
+      const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
+      const parts: Uint8Array[] = [];
+      for (let o = 8; o < png.length; ) {
+        const len = view.getUint32(o);
+        if (String.fromCharCode(...png.subarray(o + 4, o + 8)) === 'IDAT') parts.push(png.subarray(o + 8, o + 8 + len));
+        o += 12 + len;
+      }
+      return inflateSync(Buffer.concat(parts));
+    };
+    const stored = encodePng(decoded.payload);
+    const compressed = await encodePngCompressed(decoded.payload);
+    expect(idatOf(compressed).equals(idatOf(stored))).toBe(true);
+    expect(compressed.length).toBeLessThan(stored.length / 10);
   });
 });
