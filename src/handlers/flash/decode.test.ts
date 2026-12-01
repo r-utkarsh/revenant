@@ -30,6 +30,9 @@ describe('flash decode', () => {
     expect(p.frameCount).toBeTypeOf('number');
     expect(decoded.facts.version).toBe(6);
     expect(decoded.facts.signature).toBe('FWS');
+    // 11000 x 8000 twips in the header RECT = 550 x 400 px.
+    expect(decoded.facts.stageWidth).toBe(550);
+    expect(decoded.facts.stageHeight).toBe(400);
   });
 
   it('decodes CWS and extracts frame facts from decompressed body', async () => {

@@ -224,12 +224,20 @@ export async function decodeSwf(bytes: Uint8Array, ctx: DecodeContext): Promise<
   }
 
   ctx.progress(1, 'decoded');
+  // Stage size in pixels (the RECT is in twips, 20 per pixel), when the header RECT was readable.
+  const stage: Record<string, number> = payload.frameSize
+    ? {
+        stageWidth: (payload.frameSize.xMax - payload.frameSize.xMin) / 20,
+        stageHeight: (payload.frameSize.yMax - payload.frameSize.yMin) / 20,
+      }
+    : {};
   return {
     payload,
     facts: {
       signature: sig,
       version,
       uncompressedLength,
+      ...stage,
       frameCount: payload.frameCount ?? 0,
       frameRate: payload.frameRate ?? 0,
     },

@@ -120,6 +120,109 @@ describe('spreadsheet decode (dbf)', () => {
   });
 });
 
+/** Minimal dBASE III file built in the test: header, descriptors, 0x0D, records, 0x1A. */
+function makeDbf(
+  driver: number,
+  fields: { name: string; type: string; length: number }[],
+  records: (string | number[])[][],
+): Uint8Array {
+  const headerSize = 32 + 32 * fields.length + 1;
+  const recordSize = 1 + fields.reduce((sum, f) => sum + f.length, 0);
+  const out = new Uint8Array(headerSize + recordSize * records.length + 1);
+  const view = new DataView(out.buffer);
+  out[0] = 0x03;
+  view.setUint32(4, records.length, true);
+  view.setUint16(8, headerSize, true);
+  view.setUint16(10, recordSize, true);
+  out[29] = driver;
+  fields.forEach((f, i) => {
+    const at = 32 + i * 32;
+    for (let c = 0; c < f.name.length; c += 1) out[at + c] = f.name.charCodeAt(c);
+    out[at + 11] = f.type.charCodeAt(0);
+    out[at + 16] = f.length;
+  });
+  out[headerSize - 1] = 0x0d;
+  records.forEach((record, r) => {
+    let at = headerSize + r * recordSize;
+    out[at] = 0x20;
+    at += 1;
+    fields.forEach((f, i) => {
+      const value = record[i] ?? '';
+      const bytes = typeof value === 'string' ? Array.from(value, (ch) => ch.charCodeAt(0)) : value;
+      for (let c = 0; c < f.length; c += 1) out[at + c] = bytes[c] ?? 0x20;
+      at += f.length;
+    });
+  });
+  out[out.length - 1] = 0x1a;
+  return out;
+}
+
+describe('spreadsheet decode (dbf field types and code pages)', () => {
+  const NAME = { name: 'NAME', type: 'C', length: 12 };
+
+  it('shows logical fields as true/false and dates as YYYY-MM-DD', async () => {
+    const dbf = makeDbf(
+      0x00,
+      [NAME, { name: 'ACTIVE', type: 'L', length: 1 }, { name: 'JOINED', type: 'D', length: 8 }],
+      [
+        ['Acme', 'T', '19930412'],
+        ['Modem', 'f', '19950101'],
+        ['Unset', '?', '        '],
+        ['Odd', 'y', '19931340'],
+      ],
+    );
+    const decoded = await decodeDbf(dbf, makeCtx('types.dbf'));
+    expect(cellOf(decoded.payload.cells, 2, 2)?.value).toBe('true');
+    expect(cellOf(decoded.payload.cells, 2, 3)?.value).toBe('1993-04-12');
+    expect(cellOf(decoded.payload.cells, 3, 2)?.value).toBe('false');
+    expect(cellOf(decoded.payload.cells, 4, 2)).toBeUndefined();
+    expect(cellOf(decoded.payload.cells, 4, 3)).toBeUndefined();
+    expect(cellOf(decoded.payload.cells, 5, 2)?.value).toBe('true');
+    // Month 13 is not a date: the value stays exactly as the file wrote it.
+    expect(cellOf(decoded.payload.cells, 5, 3)?.value).toBe('19931340');
+  });
+
+  it('reports no code-page loss when the text is plain ASCII, even if the driver byte is 0x00', async () => {
+    const decoded = await decodeDbf(makeDbf(0x00, [NAME], [['Ada'], ['Grace']]), makeCtx('ascii.dbf'));
+    expect(decoded.losses).toEqual([]);
+    expect(decoded.fidelity).toBe('full');
+    expect(decoded.facts.codePage).toBe('CP437 (assumed)');
+  });
+
+  it('says the code page was guessed when driver 0x00 meets accented bytes', async () => {
+    const decoded = await decodeDbf(makeDbf(0x00, [NAME], [[[0x43, 0x61, 0x66, 0x82]]]), makeCtx('guess.dbf'));
+    expect(cellOf(decoded.payload.cells, 2, 1)?.value).toBe('Café');
+    expect(decoded.fidelity).toBe('partial');
+    expect(decoded.losses[0]).toContain('does not record its code page (language driver byte 0x00)');
+  });
+
+  it('names an unsupported language driver instead of a fixed one', async () => {
+    const decoded = await decodeDbf(makeDbf(0x65, [NAME], [[[0x41, 0xe9]]]), makeCtx('cp866.dbf'));
+    expect(decoded.losses[0]).toContain('language driver 0x65 names a code page this reader does not support');
+    expect(decoded.losses.join(' ')).not.toContain('0x03');
+  });
+
+  it('reads driver 0x03 as CP1252, matching the platform windows-1252 decoder', async () => {
+    const reference = new TextDecoder('windows-1252');
+    const undefinedBytes = new Set([0x81, 0x8d, 0x8f, 0x90, 0x9d]);
+    const high = Array.from({ length: 128 }, (_, i) => 0x80 + i).filter((b) => !undefinedBytes.has(b) && b !== 0xa0 && b !== 0xad);
+    const fields = high.map((_, i) => ({ name: `F${i}`, type: 'C', length: 1 }));
+    const decoded = await decodeDbf(makeDbf(0x03, fields, [high.map((b) => [b])]), makeCtx('cp1252.dbf'));
+    for (const [i, byte] of high.entries()) {
+      expect(cellOf(decoded.payload.cells, 2, i + 1)?.value, `byte 0x${byte.toString(16)}`).toBe(reference.decode(new Uint8Array([byte])));
+    }
+    expect(decoded.losses).toEqual([]);
+    expect(decoded.facts.codePage).toBe('CP1252');
+  });
+
+  it('reads dos-names.dbf (driver 0x01) as CP437 with no code-page loss', async () => {
+    const decoded = await decodeDbf(DOS_NAMES_DBF, makeCtx('dos-names.dbf'));
+    expect(String(cellOf(decoded.payload.cells, 2, 1)?.value)).toContain('é');
+    expect(decoded.losses.join(' ')).not.toMatch(/code page/);
+    expect(decoded.facts.codePage).toBe('CP437');
+  });
+});
+
 describe('spreadsheet caps and SYLK field order', () => {
   it('handles a cell-bomb SYLK quickly: huge coordinates are skipped, not iterated', async () => {
     const bomb = new TextEncoder().encode('ID;P\nC;Y99999999;X99999;K1\nC;Y1;X1;K2\nE\n');

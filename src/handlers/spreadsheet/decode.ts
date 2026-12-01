@@ -41,16 +41,59 @@ const CP437_HIGH =
   'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐' +
   '└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u00A0';
 
-/** CP437 text up to the first NUL, with control and bidi characters stripped (rule 7). */
-function decodeDbfText(raw: Uint8Array): string {
+/** CP1252 0x80..0x9F (0xA0..0xFF equal Latin-1). '?' marks the five bytes CP1252 leaves undefined. */
+const CP1252_C1 =
+  '€?‚ƒ„…†‡ˆ‰Š‹Œ?Ž??‘’“”•–—˜™š›œ?žŸ';
+
+type DbfCodePage = 'cp437' | 'cp1252';
+
+/** dBASE language driver ids (header byte 29) for the code pages this decoder reads. */
+const DBF_CODE_PAGES = new Map<number, DbfCodePage>([
+  [0x01, 'cp437'], // US MS-DOS
+  [0x03, 'cp1252'], // Windows ANSI
+  [0x57, 'cp1252'], // ANSI, as written by later tools
+]);
+
+interface DbfTextState {
+  codePage: DbfCodePage;
+  /** Set once any byte >= 0x80 is decoded: only then does the code page change the text. */
+  sawHighByte: boolean;
+}
+
+/** Text up to the first NUL in the file's code page, with control and bidi characters stripped (rule 7). */
+function decodeDbfText(raw: Uint8Array, state: DbfTextState): string {
   let out = '';
   for (const byte of raw) {
     if (byte === 0) {
       break;
     }
-    out += byte < 0x80 ? String.fromCharCode(byte) : (CP437_HIGH[byte - 0x80] ?? '?');
+    if (byte < 0x80) {
+      out += String.fromCharCode(byte);
+      continue;
+    }
+    state.sawHighByte = true;
+    if (state.codePage === 'cp437') out += CP437_HIGH[byte - 0x80] ?? '?';
+    else out += byte < 0xa0 ? (CP1252_C1[byte - 0x80] ?? '?') : String.fromCharCode(byte);
   }
   return sanitiseString(out);
+}
+
+/** dBASE logical field: T/Y and F/N in either case; '?' and blank mean "not set". */
+function dbfLogical(text: string): string | null {
+  if (/^[TtYy]$/.test(text)) return 'true';
+  if (/^[FfNn]$/.test(text)) return 'false';
+  if (text === '?' || text === '') return null;
+  return text;
+}
+
+/** dBASE date field YYYYMMDD shown as ISO 8601; anything that is not a real date stays as written. */
+function dbfDate(text: string): string {
+  const m = /^(\d{4})(\d{2})(\d{2})$/.exec(text);
+  if (!m) return text;
+  const [, y, mo, d] = m;
+  const date = new Date(Date.UTC(Number(y), Number(mo) - 1, Number(d)));
+  const valid = date.getUTCFullYear() === Number(y) && date.getUTCMonth() === Number(mo) - 1 && date.getUTCDate() === Number(d);
+  return valid ? `${y}-${mo}-${d}` : text;
 }
 
 function u16le(bytes: Uint8Array, offset: number): number {
@@ -231,13 +274,17 @@ export async function decodeDbf(bytes: Uint8Array, ctx: DecodeContext): Promise<
     throw new RevenantError('CORRUPT', 'DBF record size out of range');
   }
 
+  const languageDriver = bytes[29] ?? 0;
+  const knownCodePage = DBF_CODE_PAGES.get(languageDriver);
+  const text: DbfTextState = { codePage: knownCodePage ?? 'cp437', sawHighByte: false };
+
   const fields: DbfField[] = [];
   let pos = 32;
   while (pos + 32 <= headerSize && bytes[pos] !== DBF_HEADER_TERMINATOR) {
     const length = bytes[pos + 16] ?? 0;
     // Zero-length descriptors take no record bytes; unnamed ones still do, so keep them in layout.
     if (length > 0) {
-      const name = decodeDbfText(bytes.subarray(pos, pos + 11)).trim() || `FIELD${fields.length + 1}`;
+      const name = decodeDbfText(bytes.subarray(pos, pos + 11), text).trim() || `FIELD${fields.length + 1}`;
       const type = String.fromCharCode(bytes[pos + 11] ?? 0);
       fields.push({ name, type, length });
     }
@@ -258,7 +305,7 @@ export async function decodeDbf(bytes: Uint8Array, ctx: DecodeContext): Promise<
     cells.push({ row: 1, col: index + 1, value: field.name, type: 's' });
   });
 
-  const losses: string[] = ['code page assumed CP437; language driver byte 0x03 means CP1252 in dBASE'];
+  const losses: string[] = [];
   // Records kept so the grid (header row + records) stays within MAX_CELLS.
   const maxRecords = Math.max(0, Math.floor(MAX_CELLS / fields.length) - 1);
   const presentRecords = Math.floor(Math.max(0, bytes.length - headerSize) / recordSize);
@@ -284,16 +331,21 @@ export async function decodeDbf(bytes: Uint8Array, ctx: DecodeContext): Promise<
       fields.forEach((field, index) => {
         const raw = bytes.subarray(offset, offset + field.length);
         offset += field.length;
-        const text = decodeDbfText(raw).trim();
-        if (text.length === 0) {
+        const value = decodeDbfText(raw, text).trim();
+        if (value.length === 0) {
           return;
         }
         const isNumeric = field.type === 'N' || field.type === 'F';
-        const num = Number(text);
+        const num = Number(value);
         if (isNumeric && !Number.isNaN(num)) {
           cells.push({ row: record + 2, col: index + 1, value: num, type: 'n' });
+        } else if (field.type === 'L') {
+          const logical = dbfLogical(value);
+          if (logical !== null) cells.push({ row: record + 2, col: index + 1, value: logical, type: 's' });
+        } else if (field.type === 'D') {
+          cells.push({ row: record + 2, col: index + 1, value: dbfDate(value), type: 's' });
         } else {
-          cells.push({ row: record + 2, col: index + 1, value: text, type: 's' });
+          cells.push({ row: record + 2, col: index + 1, value, type: 's' });
         }
       });
     } else {
@@ -309,12 +361,26 @@ export async function decodeDbf(bytes: Uint8Array, ctx: DecodeContext): Promise<
   if (deleted > 0) {
     losses.push(`${deleted} deleted record(s) skipped`);
   }
+  // The code page only matters when text uses bytes above 0x7F; plain ASCII reads the same in all of them.
+  const guessedCodePage = knownCodePage === undefined && text.sawHighByte;
+  if (guessedCodePage) {
+    const driver = `0x${languageDriver.toString(16).padStart(2, '0').toUpperCase()}`;
+    losses.unshift(
+      languageDriver === 0
+        ? 'the file does not record its code page (language driver byte 0x00); accented text was read as CP437 and may be wrong'
+        : `language driver ${driver} names a code page this reader does not support; accented text was read as CP437 and may be wrong`,
+    );
+  }
 
   ctx.progress(1, `decoded ${fields.length} fields, ${recordLimit} records`);
   return {
     payload: { rows: recordLimit + 1, cols: fields.length, cells },
-    facts: { fields: fields.length, records: recordLimit },
-    fidelity: recordLimit < recordCount ? 'partial' : 'full',
+    facts: {
+      fields: fields.length,
+      records: recordLimit,
+      codePage: knownCodePage === undefined ? 'CP437 (assumed)' : knownCodePage.toUpperCase(),
+    },
+    fidelity: recordLimit < recordCount || guessedCodePage ? 'partial' : 'full',
     losses,
   };
 }
