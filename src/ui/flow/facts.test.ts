@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { describeFacts } from './facts.ts';
+import { creditRows, describeFacts } from './facts.ts';
 
 describe('describeFacts', () => {
   it('merges paired facts and adds units, in the handler order', () => {
@@ -40,5 +40,15 @@ describe('describeFacts', () => {
       { label: 'Some new fact', value: 'x' },
       { label: 'Duration', value: '7.68 s' },
     ]);
+  });
+});
+
+describe('creditRows', () => {
+  it('lists SAUCE title, author and group in that order and skips missing ones', () => {
+    expect(creditRows({ sauceGroup: 'iCE', cols: 80, sauceTitle: 'Crypt' })).toEqual([
+      { label: 'Title', value: 'Crypt' },
+      { label: 'Group', value: 'iCE' },
+    ]);
+    expect(creditRows({ width: 4 })).toEqual([]);
   });
 });

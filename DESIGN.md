@@ -13,7 +13,7 @@ classes live in `src/index.css`; Tailwind maps the tokens in `tailwind.config.ts
 | `--surface` | #0E1116 | panels, cards, drawer |
 | `--bone` | #E8E2D0 | primary text; the toe tag's paper |
 | `--ash` | #C9C4B1 | secondary text |
-| `--muted` | #A8A391 | labels, captions, timestamps (7.8:1 on --bg) |
+| `--muted` | #A8A391 | labels, captions, timestamps (7.93:1 on --bg, 7.49:1 on --surface, measured) |
 | `--grave` | #3A3F4B | rules and panel borders only, never text |
 | `--ghost` | #7C8190 | ghost button and toggle borders |
 | `--track` | #1A1E26 | meter tracks |
@@ -26,6 +26,10 @@ classes live in `src/index.css`; Tailwind maps the tokens in `tailwind.config.ts
 | `--lotus-soft` / `--lotus-rule` | #8FD9AE / #1F3A2C | spreadsheet status lines and grid rules |
 | `--checker` | #14181F | image transparency checkerboard |
 | `--lightning` | #F4F1E6 | the two reanimation flashes |
+
+## Measured contrast
+
+Measured by `npm run e2e` (WCAG 2.x formula over composited computed colours, 14 screens, Chrome 158) on 2026-12-01. Every visible text element passes 4.5:1 (3:1 for large text). Lowest pairs: `--blood` stamp on the tag paper 4.81:1, `--embalm` stamp on paper 5.11:1, `--spectral` on `--surface` 5.79:1, `--bg` on `--spectral` (Play button) 6.13:1, `--ember` on `--surface` 6.65:1, `--tag-ink` on paper 6.92:1. The per-element numbers are in `dist/e2e-results.json` under `a11y`.
 
 ## Type
 

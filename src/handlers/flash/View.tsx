@@ -2,7 +2,8 @@
  * @file        src/handlers/flash/View.tsx
  * @purpose     Flash View: plays the SWF inside the sandboxed /sandbox/flash.html frame (blueprint 18.4)
  *              and shows header facts. Distinct states: corrupt file (player never offered), player
- *              could not start (unavailable), Ruffle could not play the movie (error), and playing.
+ *              could not start (unavailable), Ruffle could not play the movie (error), and playing; while
+ *              playing, a heartbeat shows when a movie script freezes the player and when Ruffle stops it.
  * @layer       handler (React for DOM view only; decode stays pure)
  * @keyFunctions
  *   - FlashView(props): ReactElement
@@ -31,12 +32,17 @@ type FrameStatus = 'playing' | 'unavailable' | 'error';
 type Status = 'idle' | 'loading' | FrameStatus;
 
 /** Exact shape check for messages from the sandbox frame. */
-export function parseSandboxMessage(data: unknown): { type: 'ready' } | { type: 'status'; status: FrameStatus } | null {
+export type SandboxMessage = { type: 'ready' } | { type: 'status'; status: FrameStatus } | { type: 'pong'; n: number };
+
+export function parseSandboxMessage(data: unknown): SandboxMessage | null {
   if (typeof data !== 'object' || data === null || Array.isArray(data)) return null;
   const msg = data as Record<string, unknown>;
   if (msg.channel !== SANDBOX_CHANNEL) return null;
   const keys = Object.keys(msg);
   if (msg.type === 'ready' && keys.length === 2) return { type: 'ready' };
+  if (msg.type === 'pong' && keys.length === 3 && Number.isInteger(msg.n) && (msg.n as number) >= 0 && (msg.n as number) <= 1e9) {
+    return { type: 'pong', n: msg.n as number };
+  }
   if (
     msg.type === 'status' &&
     keys.length === 3 &&
@@ -65,12 +71,23 @@ export const FLASH_MESSAGES = {
     'The Flash player could not start in this browser, so nothing is playing. This is a player or browser problem, not a problem with the file. You can still export the original SWF.',
   error:
     'The player started, but Ruffle could not play this movie (its Flash support is incomplete). You can still export the original SWF.',
+  frozen:
+    'The movie has stopped responding: one of its scripts is still running. Ruffle stops a script after 15 seconds. The rest of Revenant still works.',
+  stopped:
+    "Ruffle stopped one of this movie's scripts because it ran too long. The movie may now be stuck or behave differently. You can still export the original SWF.",
 } as const;
+
+/** Heartbeat to the sandbox while playing; no answer for FREEZE_AFTER_MS means a script is blocking the player. */
+const PING_MS = 1000;
+const FREEZE_AFTER_MS = 2500;
+
+type Hang = 'none' | 'frozen' | 'stopped';
 
 export function FlashView({ decoded }: FlashViewProps): React.ReactElement {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const teardownRef = useRef<(() => void) | null>(null);
   const [status, setStatus] = useState<Status>('idle');
+  const [hang, setHang] = useState<Hang>('none');
 
   useEffect(() => () => teardownRef.current?.(), []);
 
@@ -79,6 +96,7 @@ export function FlashView({ decoded }: FlashViewProps): React.ReactElement {
     if (!host) return;
     teardownRef.current?.();
     setStatus('loading');
+    setHang('none');
 
     const frame = document.createElement('iframe');
     frame.setAttribute('sandbox', 'allow-scripts');
@@ -92,6 +110,20 @@ export function FlashView({ decoded }: FlashViewProps): React.ReactElement {
 
     let sent = false;
     let settled = false;
+    let heartbeat: ReturnType<typeof setInterval> | undefined;
+    let pingN = 0;
+    let lastPong = 0;
+    let frozen = false;
+    const startHeartbeat = (): void => {
+      lastPong = Date.now();
+      heartbeat = setInterval(() => {
+        frame.contentWindow?.postMessage({ channel: SANDBOX_CHANNEL, type: 'ping', n: (pingN += 1) }, '*');
+        if (!frozen && Date.now() - lastPong > FREEZE_AFTER_MS) {
+          frozen = true;
+          setHang('frozen');
+        }
+      }, PING_MS);
+    };
     // A failed player is removed, so a Ruffle error panel never stands in for our message.
     const fail = (next: 'unavailable' | 'error'): void => {
       teardown();
@@ -105,6 +137,15 @@ export function FlashView({ decoded }: FlashViewProps): React.ReactElement {
         sent = true;
         const copy = decoded.payload.bytes.slice();
         frame.contentWindow?.postMessage({ channel: SANDBOX_CHANNEL, type: 'load', bytes: copy.buffer }, '*', [copy.buffer]);
+        // From here on a movie script can block the frame, even before it reports "playing".
+        startHeartbeat();
+      } else if (msg.type === 'pong') {
+        lastPong = Date.now();
+        if (frozen) {
+          // The player answers again: Ruffle ended the long script.
+          frozen = false;
+          setHang('stopped');
+        }
       } else if (msg.type === 'status') {
         if (msg.status === 'playing') {
           settled = true;
@@ -122,6 +163,7 @@ export function FlashView({ decoded }: FlashViewProps): React.ReactElement {
 
     function teardown(): void {
       clearTimeout(timer);
+      clearInterval(heartbeat);
       window.removeEventListener('message', onMessage);
       frame.remove();
       teardownRef.current = null;
@@ -135,6 +177,7 @@ export function FlashView({ decoded }: FlashViewProps): React.ReactElement {
   const { payload } = decoded;
   const corrupt = payload.bodyStatus === 'corrupt';
   const failed = status === 'unavailable' || status === 'error';
+  const hangMessage = (status === 'playing' || status === 'loading') && hang !== 'none' ? FLASH_MESSAGES[hang] : null;
   const stage = payload.frameSize
     ? {
         width: (payload.frameSize.xMax - payload.frameSize.xMin) / 20,
@@ -184,6 +227,14 @@ export function FlashView({ decoded }: FlashViewProps): React.ReactElement {
               : status === 'unavailable'
                 ? FLASH_MESSAGES.unavailable
                 : FLASH_MESSAGES.error}
+          </p>
+        </div>
+      ) : null}
+
+      {hangMessage ? (
+        <div className="flex max-w-[760px] items-start gap-3 border border-ember px-4 py-3.5">
+          <p role="alert" className="text-[13px]">
+            {hangMessage}
           </p>
         </div>
       ) : null}

@@ -23,7 +23,7 @@ import { buildReport, downloadReportJson } from '../../core/report.ts';
 import { sha256Hex } from '../../core/hash.ts';
 import { sanitiseFilename } from '../../core/sanitise.ts';
 import { buildNoteRequest, requestNote, staticNote } from './note-client.ts';
-import { describeFacts } from './facts.ts';
+import { creditRows, describeFacts } from './facts.ts';
 import { MiniTag } from '../ToeTag/index.tsx';
 import { SpinnerIcon, WarnIcon } from '../icons.tsx';
 import { ACCENT_TEXT, formatAccent } from '../format.ts';
@@ -331,7 +331,7 @@ export function ViewerStage({
 
       <aside aria-label="Details" className="flex min-w-0 flex-col gap-5 p-[18px] md:max-w-[400px] md:flex-[1_1_340px] md:p-0">
         <div className={`${shown('facts')} flex-col gap-5`}>
-          <MiniTag filename={filename} sizeBytes={sizeBytes} sha256={sha256} />
+          <MiniTag filename={filename} sizeBytes={sizeBytes} sha256={sha256} credits={creditRows(decoded.facts)} />
 
           <section id={`${tabsId}-facts-panel`} aria-label="Facts" className="sec">
             <h2 className="disp text-2xl">Facts</h2>

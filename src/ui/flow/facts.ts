@@ -79,3 +79,18 @@ export function describeFacts(facts: Record<string, string | number>): FactRow[]
   }
   return rows;
 }
+
+
+const CREDIT_KEYS: [key: string, label: string][] = [
+  ['sauceTitle', 'Title'],
+  ['sauceAuthor', 'Author'],
+  ['sauceGroup', 'Group'],
+];
+
+/** Credit rows for the toe tag (SAUCE title, author, group) in a fixed order; absent keys are skipped. */
+export function creditRows(facts: Record<string, string | number>): FactRow[] {
+  return CREDIT_KEYS.filter(([key]) => typeof facts[key] === 'string' && facts[key] !== '').map(([key, label]) => ({
+    label,
+    value: String(facts[key]),
+  }));
+}

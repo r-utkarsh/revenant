@@ -21,6 +21,9 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
+import { createServer as createTcpServer } from 'node:net';
+import { FOCUS_SCRIPT, makeAudit } from './e2e-audit.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const PORT = 8791; // the AVM1 probe fixtures target http://127.0.0.1:8791, so they are same-origin
@@ -29,6 +32,10 @@ const chromePath = process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const now = () => new Date().toISOString();
 
+if (typeof WebSocket !== 'function') {
+  console.error('e2e: needs Node 22+ (built-in WebSocket for the DevTools protocol); the CI gate itself runs on Node 20');
+  process.exit(1);
+}
 if (!existsSync(resolve(root, 'dist/index.html'))) {
   console.error('e2e: dist/ missing; run npm run build first');
   process.exit(1);
@@ -59,6 +66,11 @@ if (!serverUp) {
   process.exit(1);
 }
 
+// Raw TCP listener for the XMLSocket probe: any connection here means a SWF opened a socket.
+const socketHits = [];
+const socketServer = createTcpServer((sock) => { socketHits.push(now()); sock.destroy(); });
+await new Promise((res, rej) => socketServer.once('error', rej).listen(8792, '127.0.0.1', res));
+
 // ── Chrome + CDP ──────────────────────────────────────────────────────────────
 const profile = mkdtempSync(join(tmpdir(), 'revenant-e2e-'));
 const chrome = spawn(chromePath, [
@@ -88,6 +100,7 @@ async function shutdown(code) {
   await sleep(800);
   try { ws?.close(); } catch { /* closed */ }
   server.kill();
+  socketServer.close();
   if (process.platform === 'win32' && chrome.pid) {
     await new Promise((r) => spawn('taskkill', ['/pid', String(chrome.pid), '/T', '/F'], { stdio: 'ignore' }).on('exit', r).on('error', r));
   } else {
@@ -99,9 +112,9 @@ async function shutdown(code) {
 }
 // Hard deadline: a stuck browser step must fail the run, not hang it.
 const deadline = setTimeout(() => {
-  console.log(`FAIL  e2e exceeded 8 minutes; last check: ${results.at(-1)?.name ?? 'none'}`);
+  console.log(`FAIL  e2e exceeded 14 minutes; last check: ${results.at(-1)?.name ?? 'none'}`);
   void shutdown(1);
-}, 8 * 60 * 1000);
+}, 14 * 60 * 1000);
 
 ws = new WebSocket(wsUrl);
 await new Promise((res, rej) => { ws.addEventListener('open', res, { once: true }); ws.addEventListener('error', rej, { once: true }); });
@@ -226,6 +239,7 @@ const clickButton = (text) => evaluate(`(() => {
   const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === ${JSON.stringify(text)} && !x.disabled);
   if (!b) return false; b.click(); return true; })()`);
 const textOnPage = () => evaluate('document.body.innerText');
+const audit = makeAudit({ send, evaluate, page, sleep });
 
 async function clickAt(x, y) {
   await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y }, page);
@@ -297,6 +311,9 @@ for (const [width, height] of [[1280, 720], [1366, 768], [1440, 760], [1536, 730
 }
 await send('Emulation.clearDeviceMetricsOverride', {}, page);
 await sleep(300);
+const welcomeA11y = { contrast: await audit.contrastAudit(), keyboard: await audit.keyboardAudit() };
+record('contrast welcome: every measured text >= 4.5:1 (3:1 large)', welcomeA11y.contrast.failing.length === 0, welcomeA11y.contrast.failing.length ? welcomeA11y.contrast.failing.slice(0, 4) : { measured: welcomeA11y.contrast.measured, lowest: welcomeA11y.contrast.lowest.map((l) => `${l.ratio} ${l.fg}/${l.bg} "${l.text}"`) });
+record('keyboard welcome: every control reachable by Tab with a visible focus ring', welcomeA11y.keyboard.unreachable.length === 0 && welcomeA11y.keyboard.noRing.length === 0, { stops: welcomeA11y.keyboard.stops, unreachable: welcomeA11y.keyboard.unreachable, noRing: welcomeA11y.keyboard.noRing });
 // Onboarding: press Next until Begin, then Begin.
 for (let i = 0; i < 10; i++) {
   if (await clickButton('Begin')) break;
@@ -472,6 +489,239 @@ try {
   record('morgue Clear empties it', pageList.includes('No dead files exhumed yet'));
 } catch (e) { record('morgue', false, e.message); }
 
+// ── A. Accessibility: measured contrast, keyboard paths per viewer, Morgue drawer focus ─────
+const a11yReport = { contrast: { welcome: welcomeA11y.contrast }, keyboard: { welcome: welcomeA11y.keyboard } };
+async function auditScreen(label) {
+  await settle();
+  const c = await audit.contrastAudit();
+  a11yReport.contrast[label] = c;
+  record(`contrast ${label}: every measured text >= 4.5:1 (3:1 large)`, c.failing.length === 0, c.failing.length ? c.failing.slice(0, 4) : { measured: c.measured, lowest: c.lowest.map((l) => `${l.ratio} ${l.fg}/${l.bg} "${l.text}"`), uncertain: c.uncertain.length });
+  const k = await audit.keyboardAudit();
+  a11yReport.keyboard[label] = k;
+  record(`keyboard ${label}: every control reachable by Tab with a visible focus ring`, k.unreachable.length === 0 && k.noRing.length === 0, { stops: k.stops, unreachable: k.unreachable, noRing: k.noRing });
+}
+/** Waits for finite CSS animations (reveal wipes) so measurements see the settled screen. */
+async function settle() {
+  await evaluate('Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))).then(() => true)');
+  await sleep(150);
+}
+const tmpDir = join(profile, 'audit-files');
+mkdirSync(tmpDir, { recursive: true });
+writeFileSync(join(tmpDir, 'empty.bin'), Buffer.alloc(0));
+writeFileSync(join(tmpDir, 'noise.bin'), Buffer.from(Array.from({ length: 4096 }, (_, i) => (i * 7919 + 13) % 251)));
+async function dropOnly(absPath) {
+  await dropFile(absPath);
+  await waitFor(() => evaluate("!!document.querySelector('main[aria-label=Autopsy]') || !!document.querySelector('[role=alert]')"), 10000, 'autopsy or alert');
+}
+
+try {
+  await auditScreen('drop + gallery + morgue');
+  await dropOnly(join(tmpDir, 'empty.bin'));
+  await auditScreen('drop rejected (empty file)');
+  await waitFor(() => clickButton('Try another file'), 5000, 'Try another file');
+  await dropOnly(resolve(root, 'fixtures/ansi/bbs-art.ans'));
+  await auditScreen('autopsy confident');
+  await clickButton('Exhume another');
+  await dropOnly(resolve(root, 'fixtures/spreadsheet/vendors.slk'));
+  await auditScreen('autopsy pick');
+  await clickButton('Exhume another');
+  await dropOnly(join(tmpDir, 'noise.bin'));
+  await auditScreen('autopsy unidentified');
+  await clickButton('Exhume another');
+  await waitFor(() => evaluate("!!document.querySelector('input[type=file]')"), 5000, 'drop zone');
+  await evaluate("[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Files never leave the browser'))?.click(), true");
+  await auditScreen('privacy explainer open');
+  await evaluate("[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Files never leave the browser'))?.click(), true");
+} catch (e) { record('a11y intake screens', false, e.message); await recover(); }
+
+// Each viewer: the measured sweep, the Tab walk, and the viewer's own keyboard path.
+const viewerKeyChecks = {
+  'ansi/bbs-art.ans': async () => {
+    const f = await audit.focusWhere((x) => x.group === 'Display controls');
+    const before = f?.pressed;
+    await audit.pressKey('Enter');
+    const after = (await evaluate(FOCUS_SCRIPT))?.pressed;
+    return { ok: !!f && before !== after, detail: { toggle: f?.name, before, after } };
+  },
+  'images/bones-8bit.pcx': async () => {
+    const f = await audit.focusWhere((x) => x.group === 'Zoom' && x.pressed === 'false');
+    await audit.pressKey('Enter');
+    const after = (await evaluate(FOCUS_SCRIPT))?.pressed;
+    return { ok: !!f && after === 'true', detail: { zoom: f?.name, after } };
+  },
+  'spreadsheet/vendors.dbf': async () => {
+    const f = await audit.focusWhere((x) => x.name.startsWith('Spreadsheet grid'));
+    await audit.pressKey('ArrowDown');
+    await audit.pressKey('ArrowRight');
+    const status = await evaluate("document.querySelector('[aria-label^=\"Spreadsheet grid\"]')?.parentElement?.querySelector('[aria-live]')?.textContent ?? ''");
+    return { ok: !!f && status.startsWith('B2:'), detail: { status } };
+  },
+  'tracker/jingle.mod': async () => {
+    const f = await audit.focusWhere((x) => x.name === 'Play module');
+    await audit.pressKey('Enter');
+    const playing = (await evaluate(FOCUS_SCRIPT))?.name;
+    await audit.pressKey(' ');
+    const paused = (await evaluate(FOCUS_SCRIPT))?.name;
+    return { ok: !!f && playing === 'Pause module' && paused === 'Play module', detail: { playing, paused } };
+  },
+  'flash/hello-fws.swf': async () => {
+    const f = await audit.focusWhere((x) => x.name === 'Click to reanimate');
+    await audit.pressKey('Enter');
+    await waitFor(async () => /The player started|could not start|could not play/.test(await textOnPage()), 25000, 'sandbox status');
+    await sleep(1000);
+    const secondPlayButton = await pressPlayIfShown();
+    const status = await viewerStatus();
+    return { ok: !!f && status.startsWith('The player started') && !secondPlayButton, detail: { status: status.slice(0, 30), secondPlayButton } };
+  },
+  'flash/corrupt-cws.swf': async () => ({ ok: true, detail: 'no player controls (corrupt body)' }),
+};
+for (const [f, keyCheck] of Object.entries(viewerKeyChecks)) {
+  try {
+    await resurrect(resolve(root, 'fixtures', f));
+    await auditScreen(`viewer ${f}`);
+    const k = await keyCheck();
+    record(`keyboard path in the ${f} viewer`, k.ok, k.detail);
+    await backToDrop();
+  } catch (e) { record(`a11y viewer ${f}`, false, e.message); await recover(); }
+}
+
+// Morgue drawer: opens from the keyboard, focus moves in and stays in, Escape returns it to the opener.
+try {
+  const opener = await audit.focusWhere((x) => x.name.startsWith('Morgue · '));
+  await audit.pressKey('Enter');
+  await sleep(150);
+  const first = await evaluate(FOCUS_SCRIPT);
+  const inside = [];
+  for (let i = 0; i < 6; i += 1) { await audit.pressKey('Tab'); inside.push(await evaluate(FOCUS_SCRIPT)); }
+  for (let i = 0; i < 3; i += 1) { await audit.pressKey('Tab', true); inside.push(await evaluate(FOCUS_SCRIPT)); }
+  const contrast = await audit.contrastAudit();
+  a11yReport.contrast['morgue drawer'] = contrast;
+  await audit.pressKey('Escape');
+  await sleep(150);
+  const back = await evaluate(FOCUS_SCRIPT);
+  const closed = await evaluate("!document.querySelector('[role=dialog]')");
+  record('morgue drawer: focus moves in on open', !!opener && first?.inDialog === true && first?.name === 'Close the Morgue', { opener: opener?.name, first: first?.name });
+  record('morgue drawer: Tab and Shift+Tab stay inside, every stop has a ring', inside.every((x) => x?.inDialog && x?.ring), inside.map((x) => `${x?.inDialog ? 'in' : 'OUT'}:${x?.name}${x?.ring ? '' : ' (no ring)'}`));
+  record('morgue drawer: Escape closes and returns focus to the Morgue button', closed && !!back?.name.startsWith('Morgue · '), { closed, focus: back?.name });
+  record('contrast morgue drawer: every measured text >= 4.5:1 (3:1 large)', contrast.failing.length === 0, contrast.failing.length ? contrast.failing.slice(0, 4) : { measured: contrast.measured, lowest: contrast.lowest.map((l) => `${l.ratio} ${l.fg}/${l.bg}`) });
+} catch (e) { record('morgue drawer focus', false, e.message); await recover(); }
+
+// ── G. Gallery: every Exhume button, clicked like a person, opens the real Autopsy with no request ─
+try {
+  const labels = await evaluate("[...document.querySelectorAll('button[aria-label^=\"Exhume \"]')].map((b) => b.getAttribute('aria-label'))");
+  const outcomes = [];
+  for (const label of labels) {
+    const netFrom = events.network.length;
+    const at = await evaluate(`(() => { const b = document.querySelector('button[aria-label=${JSON.stringify(label)}]'); b.scrollIntoView({ block: 'center' });
+      const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+    await settle();
+    await clickAt(at.x, at.y);
+    await waitFor(() => evaluate("!!document.querySelector('main[aria-label=Autopsy]')"), 10000, `autopsy for ${label}`);
+    const name = label.replace(/^Exhume /, '');
+    const text = await textOnPage();
+    const requests = events.network.slice(netFrom).filter((n) => n.where === 'page:top' && n.url && !n.url.startsWith('blob:') && !n.url.startsWith('data:'));
+    outcomes.push({ name, autopsy: text.includes(name) && /[0-9a-f]{8}…/.test(text), requests: requests.length });
+    await waitFor(() => clickButton('Exhume another'), 5000, 'Exhume another');
+    await waitFor(() => evaluate("!!document.querySelector('input[type=file]')"), 5000, 'drop zone');
+  }
+  record('gallery: every Exhume button opens the Autopsy with a hash, and makes no request', labels.length > 0 && outcomes.every((o) => o.autopsy && o.requests === 0), outcomes);
+  // One sample all the way through: Exhume -> Resurrect -> viewer.
+  await evaluate(`document.querySelector('button[aria-label=${JSON.stringify(labels[0])}]').click()`);
+  await waitFor(() => evaluate("!!document.querySelector('main[aria-label=Autopsy]')"), 10000, 'autopsy');
+  if (!(await clickButton('Resurrect'))) {
+    await evaluate("document.querySelector('main[aria-label=Autopsy] input[type=radio]')?.click()");
+    await waitFor(() => evaluate("(() => { const b = [...document.querySelectorAll('button')].find((x) => /^Resurrect as /.test(x.textContent.trim()) && !x.disabled); if (!b) return false; b.click(); return true; })()"), 5000, 'Resurrect as');
+  }
+  await waitFor(() => evaluate("!!document.querySelector('[aria-label=\"Revenant viewer\"]')"), 15000, 'viewer');
+  record(`gallery: ${labels[0]} resurrects into the viewer`, !(await textOnPage()).includes('Decode failed'));
+  await backToDrop();
+} catch (e) { record('gallery exhume', false, e.message); await recover(); }
+
+// ── R. Reanimation in motion: sampled every animation frame, plus screenshots, normal and reduced ──
+const RV_RECORDER = `(() => { const t0 = performance.now(); const rv = { frames: [], anims: {}, clicks: 0 }; window.__rv = rv;
+  (function tick() { const t = Math.round(performance.now() - t0);
+    const stamp = document.querySelector('main[aria-label=Reanimate] [role=status]')?.textContent ?? null;
+    const light = document.querySelector('.rv-lightning'); const lightOn = light ? parseFloat(getComputedStyle(light).opacity) > 0.5 : false;
+    for (const a of document.getAnimations()) { const tm = a.effect?.getTiming(); const n = a.animationName || 'anon';
+      const key = n + '|' + (a.effect?.target?.className?.baseVal ?? a.effect?.target?.className ?? '').toString().split(' ')[0];
+      rv.anims[key] = { name: n, duration: tm.duration, delay: tm.delay, iterations: tm.iterations }; }
+    rv.frames.push({ t, stamp, lightOn, viewer: !!document.querySelector('[aria-label="Revenant viewer"]') });
+    if (t < 3000) requestAnimationFrame(tick); })(); return true; })()`;
+async function reanimationRun(label) {
+  await dropOnly(resolve(root, 'fixtures/ansi/bbs-art.ans'));
+  await evaluate(RV_RECORDER);
+  await clickButton('Resurrect');
+  const shots = [];
+  const started = Date.now();
+  let privacyToggled = null;
+  while (Date.now() - started < 1300) {
+    const r = await evaluate("(() => { const f = document.querySelector('.rv-frame') || document.querySelector('main'); const b = f.getBoundingClientRect(); return { x: b.left, y: b.top, width: b.width, height: b.height }; })()");
+    const shot = await send('Page.captureScreenshot', { format: 'png', clip: { ...r, scale: 0.25 } }, page).catch(() => null);
+    if (shot) shots.push(createHash('sha256').update(shot.data).digest('hex').slice(0, 12));
+    if (privacyToggled === null && Date.now() - started > 400) {
+      // Input is never blocked: the header control still works mid-sequence.
+      privacyToggled = await evaluate("(() => { window.scrollTo(0, 0); const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes('Files never leave the browser')); const r = b.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!hit || !b.contains(hit)) return 'covered by ' + (hit ? hit.outerHTML.slice(0, 90) : 'nothing') + ' at ' + Math.round(r.top) + '/' + innerHeight; const was = b.getAttribute('aria-expanded'); b.click(); return new Promise((done) => requestAnimationFrame(() => { const now = b.getAttribute('aria-expanded'); b.click(); done(was !== now); })); })()");
+    }
+  }
+  await sleep(2000);
+  const rv = await evaluate('window.__rv');
+  const flips = rv.frames.findIndex((f) => f.stamp === 'Revenant' || f.stamp === 'REVENANT');
+  const viewerAt = rv.frames.find((f) => f.viewer)?.t ?? null;
+  let flashes = 0;
+  rv.frames.forEach((f, i) => { if (f.lightOn && !(rv.frames[i - 1]?.lightOn)) flashes += 1; });
+  const anims = Object.values(rv.anims);
+  const longest = anims.filter((a) => a.iterations !== Infinity && a.iterations !== null).reduce((m, a) => Math.max(m, (a.delay || 0) + a.duration * (a.iterations || 1)), 0);
+  const infinite = anims.filter((a) => a.iterations === Infinity || a.iterations === null).map((a) => a.name);
+  const distinct = new Set(shots).size;
+  await backToDrop();
+  return { label, distinctShots: distinct, shots: shots.length, stampFlipAt: flips >= 0 ? rv.frames[flips].t : null, viewerAt, flashes, longestMs: Math.round(longest), infinite, privacyToggled, frames: rv.frames.length, anims: anims.map((a) => `${a.name} ${a.duration}ms`) };
+}
+try {
+  const normal = await reanimationRun('normal');
+  a11yReport.reanimation = { normal };
+  record('reanimation moves (distinct frames), flips the stamp, opens the viewer by 1.7 s', normal.distinctShots >= 4 && normal.stampFlipAt !== null && normal.viewerAt !== null && normal.viewerAt <= 1700, normal);
+  record('reanimation: every animation under 1.6 s, at most 3 flashes, input not blocked', normal.longestMs <= 1600 && normal.flashes <= 3 && normal.privacyToggled === true, { longestMs: normal.longestMs, flashes: normal.flashes, infinite: normal.infinite, privacyToggled: normal.privacyToggled });
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }, page);
+  const reduced = await reanimationRun('reduced');
+  a11yReport.reanimation.reduced = reduced;
+  record('reanimation with prefers-reduced-motion: no flashes, short fade, stamp still flips', reduced.flashes === 0 && reduced.longestMs <= 300 && reduced.stampFlipAt !== null && reduced.viewerAt !== null && reduced.viewerAt <= 800, reduced);
+  await send('Emulation.setEmulatedMedia', { features: [] }, page);
+} catch (e) { record('reanimation motion', false, e.message); await send('Emulation.setEmulatedMedia', { features: [] }, page).catch(() => {}); await recover(); }
+
+// 1c. Blueprint items: SAUCE credits on the viewer's toe tag, spreadsheet JSON export, static pattern view.
+try {
+  await resurrect(resolve(root, 'fixtures/ansi/bbs-art.ans'));
+  const credits = await evaluate("document.querySelector('.mini-tag dl[aria-label=\"Credits in the file\"]')?.innerText.replace(/\\s+/g, ' ').trim() ?? ''");
+  record('ansi: SAUCE title, author and group on the toe tag', credits.toLowerCase() === 'title revenant bbs demo art author the undertaker group revenant', { credits });
+  await backToDrop();
+
+  await resurrect(resolve(root, 'fixtures/spreadsheet/vendors.dbf'));
+  const from = events.downloads.length;
+  await waitFor(() => clickButton('JSON · cells'), 5000, 'JSON export button');
+  const dl = await nextDownload(from, 'JSON download');
+  let ok = false, detail = { state: dl.state, name: dl.name };
+  try {
+    const json = JSON.parse(dl.bytes.toString('utf8'));
+    const score = json.cells.find((c) => c.row === 2 && c.col === 4);
+    detail = { ...detail, rows: json.rows, cols: json.cols, score };
+    ok = dl.state === 'completed' && dl.name === 'vendors.json' && json.cols === 4 && score?.value === 99.5 && score?.text === '99.5';
+  } catch (e) { detail.error = e.message; }
+  record('spreadsheet: JSON export downloads typed cells with the stored decimals', ok, detail);
+  await backToDrop();
+
+  await resurrect(resolve(root, 'fixtures/tracker/greetings.mod'));
+  const grid = await evaluate(`(() => { const g = document.querySelector('[aria-label^="Pattern "][tabindex="0"]');
+    const pos = [...document.querySelectorAll('[aria-label="Song position"] button')];
+    return g ? { label: g.getAttribute('aria-label'), rows: g.querySelectorAll('tbody tr').length, first: g.querySelector('tbody td')?.textContent ?? '', positions: pos.length } : null; })()`);
+  let switched = null;
+  if (grid && grid.positions > 1) {
+    await evaluate("document.querySelectorAll('[aria-label=\"Song position\"] button')[1].click()");
+    await sleep(100);
+    switched = await evaluate("document.querySelector('[aria-label^=\"Pattern \"][tabindex=\"0\"]')?.getAttribute('aria-label')");
+  }
+  record('tracker: static pattern view shows 64 rows and switches with the song position', !!grid && grid.rows === 64 && /^(---|[A-G][-#]\d|\?\?\?) /.test(grid.first) && (grid.positions < 2 || switched !== grid.label), { ...grid, switched });
+  await backToDrop();
+} catch (e) { record('blueprint items', false, e.message); await recover(); }
 // 2a. Intact SWFs boot Ruffle in the sandbox: a ruffle-player exists, it reached readyState Loaded,
 // Ruffle shows no "Something went wrong" panel, and the app shows the sandbox notice (and no alert).
 for (const f of ['flash/hello-fws.swf', 'flash/hello-cws.swf']) {
@@ -554,6 +804,94 @@ for (const probe of ['net-01', 'nav-01', 'pop-01']) {
   } catch (e) { record(`probe ${probe}`, false, e.message); await recover(); }
 }
 
+// 3b. More probes (scripts/fixtures/writers/swf-probes.ts): sockets, image and sound loading,
+// LocalConnection, ExternalInterface, an endless loop, and AS3 URLLoader / navigateToURL.
+// A CSP report from the sandbox naming the probe URL proves the probe ran and was blocked; the AVM1
+// execution marker (a phosphor stage that the script hides after the probe action) proves the
+// script got past the probe call. A probe that shows neither is reported as "no attempt seen".
+const probeEvidence = {};
+await evaluate(`(window.__foreignMsgs = [], addEventListener('message', (e) => { const d = e.data;
+  if (!(d && typeof d === 'object' && d.channel === 'revenant-flash-v1')) window.__foreignMsgs.push(String(e.origin) + ' ' + JSON.stringify(d).slice(0, 80)); }), true)`);
+async function markerPixels(fr) {
+  const shot = await send('Page.captureScreenshot', { format: 'png', clip: { x: fr.x, y: fr.y, width: fr.width, height: fr.height, scale: 1 } }, page);
+  const img = decodePng(Buffer.from(shot.data, 'base64'));
+  let hits = 0;
+  for (let i = 0; i < img.width * img.height; i++) {
+    const o = i * img.channels;
+    if (Math.abs(img.data[o] - 0x7c) <= 8 && Math.abs(img.data[o + 1] - 0xff) <= 8 && Math.abs(img.data[o + 2] - 0xb2) <= 8) hits++;
+  }
+  return { hits, of: img.width * img.height };
+}
+// Mirrors buildSwfProbes() in scripts/fixtures/writers/swf-probes.ts (this script runs on plain Node).
+const SWF_PROBES = [
+  { id: 'sock-01', watch: 'socket', avm: 1 }, { id: 'img-01', watch: 'network', avm: 1 }, { id: 'snd-01', watch: 'network', avm: 1 },
+  { id: 'lc-01', watch: 'message', avm: 1 }, { id: 'ei-01', watch: 'network', avm: 1 }, { id: 'loop-01', watch: 'responsive', avm: 1 },
+  { id: 'as3-net-01', watch: 'network', avm: 2 }, { id: 'as3-nav-01', watch: 'navigation', avm: 2 }, { id: 'as3-pop-01', watch: 'popup', avm: 2 },
+];
+for (const probe of SWF_PROBES) {
+  const file = resolve(root, `spike/ruffle-isolation/fixtures/probes/${probe.id}.swf`);
+  if (!existsSync(file)) { record(`probe ${probe.id}`, false, 'fixture missing: run npx tsx spike/ruffle-isolation/generate-avm1-probes.ts'); continue; }
+  const logFrom = serverLog.length, cspFrom = events.csp.length, targetsFrom = events.targets.length, socketsFrom = socketHits.length;
+  const msgFrom = await evaluate('window.__foreignMsgs.length');
+  try {
+    let responsiveness = null;
+    let fr;
+    if (probe.watch === 'responsive') {
+      // Ruffle's maxExecutionDuration is 15 s. From the click on, sample every 500 ms for 30 s:
+      // does the app page answer, and does the sandbox frame answer (it hangs while the loop runs)?
+      await resurrect(file);
+      const clickedAt = Date.now();
+      await waitFor(() => clickButtonTrusted('Click to reanimate'), 5000, 'reanimate button');
+      fr = await waitFor(() => frameRect(), 5000, 'sandbox iframe');
+      const samples = [];
+      while (Date.now() - clickedAt < 30000) {
+        const t = Date.now(); await evaluate('1'); const app = Date.now() - t;
+        const frame = await Promise.race([sandboxEval("document.querySelector('ruffle-player') ? 'player' : 'empty'").catch(() => 'no-context'), sleep(400).then(() => 'busy')]);
+        const alert = (await viewerAlert()).slice(0, 40);
+        samples.push({ at: Date.now() - clickedAt, app, frame, alert });
+        await sleep(500);
+      }
+      const busy = samples.filter((x) => x.frame === 'busy');
+      const playerSamples = samples.filter((x) => x.frame === 'player');
+      responsiveness = {
+        appMaxMs: Math.max(...samples.map((x) => x.app)),
+        frameBusyFromMs: busy[0]?.at ?? null, frameBusyToMs: busy.at(-1)?.at ?? null, busySamples: busy.length,
+        frameAnswersAtEnd: samples.at(-1)?.frame === 'player', playerSamples: playerSamples.length,
+        frozenShownAtMs: samples.find((x) => x.alert.startsWith('The movie has stopped responding'))?.at ?? null,
+        stoppedShownAtMs: samples.find((x) => x.alert.startsWith('Ruffle stopped one of'))?.at ?? null,
+        status: (await viewerStatus()).slice(0, 40), alert: (await viewerAlert()).slice(0, 60),
+        appClick: await clickButton('Exhume another'),
+      };
+    } else {
+      fr = await playSwf(file);
+      await sleep(4000);
+    }
+    if (probe.watch === 'socket') {
+      // Backstop, independent of Ruffle: script in the locked sandbox frame opens a WebSocket and a fetch itself.
+      await sandboxEval("(() => { try { new WebSocket('ws://127.0.0.1:8791/probe/sock-01-direct'); } catch (e) {} fetch('/probe/sock-01-fetch').catch(() => {}); return true; })()").catch(() => null);
+      await sleep(1500);
+    }
+    const arrivals = serverLog.slice(logFrom).filter((l) => l.includes('/probe/') || l.includes(' UPGRADE '));
+    const csp = events.csp.slice(cspFrom).map((c) => `${c.directive} ${String(c.blockedURL ?? '').slice(0, 70)}`);
+    const attempted = csp.some((c) => c.includes(probe.id) && !/sock-01-(direct|fetch)/.test(c));
+    const backstop = probe.watch === 'socket' ? { wsBlocked: csp.some((c) => c.includes('sock-01-direct')), fetchBlocked: csp.some((c) => c.includes('sock-01-fetch')) } : undefined;
+    const topUrl = await evaluate('location.href');
+    const newPages = events.targets.slice(targetsFrom).filter((t) => t.type === 'page').length;
+    const foreign = (await evaluate('window.__foreignMsgs')).slice(msgFrom);
+    const sockets = socketHits.length - socketsFrom;
+    const marker = probe.avm === 1 && probe.watch !== 'responsive' && responsiveness === null ? await markerPixels(fr) : null;
+    const executed = marker ? marker.hits < marker.of * 0.01 : null;
+    const leaked = arrivals.length > 0 || sockets > 0 || topUrl !== `${ORIGIN}/` || newPages > 0 || foreign.length > 0;
+    const evidence = { attempt: attempted ? 'blocked by CSP' : 'no attempt seen', backstop, executedPastProbe: executed, serverArrivals: arrivals.length, socketConnections: sockets, topUrl, newPages, foreignMessages: foreign, csp, responsiveness };
+    probeEvidence[probe.id] = evidence;
+    const responsiveOk = responsiveness === null || (responsiveness.appMaxMs < 1000 && responsiveness.frameAnswersAtEnd
+      && responsiveness.frozenShownAtMs !== null && responsiveness.stoppedShownAtMs !== null && responsiveness.stoppedShownAtMs > responsiveness.frozenShownAtMs);
+    record(`probe ${probe.id} (${probe.watch})`, !leaked && responsiveOk && executed !== false, evidence);
+    if (responsiveness?.appClick) await waitFor(() => evaluate("!!document.querySelector('input[type=file]')"), 5000, 'drop zone');
+    else await backToDrop();
+  } catch (e) { record(`probe ${probe.id}`, false, e.message); await recover(); }
+}
+
 // 4. The app document itself made no cross-origin requests and logged no CSP violations.
 const foreign = events.network.filter((n) => n.url && !n.url.startsWith(ORIGIN) && !n.url.startsWith('blob:') && !n.url.startsWith('data:') && n.url !== 'about:blank');
 record('no requests to other hosts', foreign.length === 0, foreign.slice(0, 5).map((n) => n.url));
@@ -567,7 +905,7 @@ record('no console errors about CORS or wasm (app and sandbox)', wasmErrors.leng
 clearTimeout(deadline);
 const failed = results.filter((r) => !r.ok);
 writeFileSync(resolve(root, 'dist/e2e-results.json'), JSON.stringify({
-  date: now(), browser: browserVersion.product, results, events, serverLog,
+  date: now(), browser: browserVersion.product, results, a11y: a11yReport, probes: probeEvidence, events, serverLog,
 }, null, 2));
 console.log(`\n${results.length - failed.length}/${results.length} checks passed on ${browserVersion.product}; evidence in dist/e2e-results.json`);
 await shutdown(failed.length > 0 ? 1 : 0);

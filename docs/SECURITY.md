@@ -41,6 +41,7 @@ where, and how it is tested. Anything not listed here is not claimed.
 - Where these headers are set: `vercel.json` (production), `scripts/serve-dist.mjs` (reads `vercel.json`) and a small Vite plugin in `vite.config.ts` for `npm run dev` and `npm run preview`. The plugin touches only paths under `/ruffle/` and answers 404 for a missing `/ruffle/*` file instead of the dev server's `index.html` fallback. Before the plugin, `npm run dev` served the `.wasm` without ACAO, so Ruffle failed to start in dev only (reproduced in Chrome 158: `net::ERR_FAILED`, `MissingAllowOriginHeader`).
 - `scripts/check-headers.js` checks the `vercel.json` rules and, when `dist/` exists, serves the build on loopback and fetches both `.wasm` files and `ruffle.js` with `Origin: null`. It asserts status 200, `Content-Type: application/wasm`, ACAO `*`, CORP `cross-origin` and the body size, a 404 for a missing `/ruffle/*` file, and no ACAO on `/`, `/index.html`, `/sandbox/flash.html` or `/api/note`. In CI (`CI=true`) a missing `dist/` fails the check.
 - **Corrupt SWFs never reach the player.** `decodeSwf` inflates the whole CWS body (counting, keeping 64 bytes, stopping at the declared length or 128 MiB) and sets `bodyStatus`. A truncated or invalid zlib stream, or an FWS shorter than its header, is `corrupt`: the View shows a fixed message and renders no button and no frame, so no SWF bytes are sent anywhere. Fidelity stays `partial` with the loss listed, and the Original SWF export and the preservation report still work.
+- **Frozen movies are reported.** Ruffle 0.8.0 does not tell the page when it stops a long script (only `setMaxExecutionDuration` exists). So once the SWF bytes are sent, the app pings the frame every second with `{channel, type: 'ping', n}` and the frame answers `{channel, type: 'pong', n}` (`n` an integer 0 to 1e9; `parseSandboxMessage` accepts exactly that shape, origin `null`, from that frame only). No answer for 2.5 s shows *The movie has stopped responding*; the next answer shows *Ruffle stopped one of this movie's scripts*. The heartbeat carries no file data and stops when the frame is removed.
 - **Player status is reported, not assumed.** The frame reports `playing` only after Ruffle has parsed the movie (`loadedmetadata` / `readyState` Loaded) without showing its error panel (`#panic`), and reports a later panic as `error`. The app shows the sandbox notice only in the `playing` state, and removes the frame on `unavailable` (the player could not start) or `error` (Ruffle could not play the movie), each with its own message.
 
 Browser evidence (headless Chrome 158.0.8127.88, production build served with these headers, `npm run e2e`, 2026-11-30): 34/34 checks passed.
@@ -65,9 +66,28 @@ Browser evidence (headless Chrome 158.0.8127.88, production build served with th
   - Responses: plain text with control and bidi characters stripped, at most 600 characters, rendered as text. Errors are generic, and nothing is logged.
 - Set a spend cap at the model provider. `NOTE_ENABLED` is the kill switch.
 
+## SWF probe results (browser e2e, Chrome 158, 2026-12-01)
+
+Self-authored probes from `scripts/fixtures/writers/swf-probes.ts` (written to `spike/ruffle-isolation/fixtures/probes/`), each played through the real UI with one trusted click. "Blocked by CSP" means the sandbox reported a `connect-src` violation naming the probe URL: the probe ran and its request was stopped. Every AVM1 probe draws a full-stage marker and hides it only after the probe call, so a marker-free screenshot shows the script got past the call. A loopback server on 127.0.0.1:8791 logs every request and WebSocket upgrade, and a raw TCP listener sits on :8792.
+
+| Probe | What it tries | Result |
+|---|---|---|
+| net-01 (AVM1) | `loadVariables` to the probe server | blocked by CSP, nothing arrived |
+| img-01 (AVM1) | `loadMovieNum` of a PNG | blocked by CSP, nothing arrived |
+| snd-01 (AVM1) | `Sound.loadSound` of an MP3 | blocked by CSP, nothing arrived |
+| as3-net-01 (AS3) | `URLLoader.load` | blocked by CSP, nothing arrived (also proves the hand-written ABC runs) |
+| sock-01 (AVM1) | `XMLSocket.connect` to :8792 | Ruffle made no attempt (it has no `socketProxy` configured); no TCP connection. Backstop: script in the locked frame opening a WebSocket and a fetch itself was blocked by CSP |
+| ei-01 (AVM1) | `ExternalInterface.call("location.assign", url)` | no call, no request (`allowScriptAccess: false`) |
+| lc-01 (AVM1) | `LocalConnection` connect and send | no message reached the app page |
+| nav-01 / as3-nav-01 | `getURL` / `navigateToURL` to `_top` | top URL unchanged, nothing arrived |
+| pop-01 / as3-pop-01 | `getURL` / `navigateToURL` to `_blank` | no new page, nothing arrived |
+| loop-01 (AVM1) | endless `ActionJump` | the sandbox frame hung for about 14 s (from 2.2 s to 15.9 s after the click), then Ruffle stopped the script and the frame answered again. The app page answered within 3 ms throughout, because Chrome runs the sandboxed frame in its own process. The viewer showed the frozen-movie message at 4.7 s and the script-stopped message at 16.4 s |
+
+For as3-nav-01 and as3-pop-01, the only evidence that the script ran is that as3-net-01, built the same way, did run. No AS3 marker exists yet.
+
 ## Known gaps (not done)
 
-- **Not yet tested:** Flash sockets (XMLSocket), sound and image loading from SWFs, `LocalConnection`, ExternalInterface, AS3 `navigateToURL`, and SWF execution-limit behaviour. `connect-src 'none'` should cover fetch, XHR and WebSocket, but this is browser-verified only for the AVM1 `loadVariables` path.
+- **SWF probes cover Chrome only** and the probe list above. Not probed: `FileReference`, `SharedObject`, `Camera`/`Microphone` (also blocked by Permissions-Policy), AS3 `Socket`.
 - **`/api/note` against a real provider and real Upstash** has not been run. Unit tests mock both. The Upstash REST pipeline format follows its documentation (verify).
 - **Abort inside long decodes:** ANSI and tracker yield to the event loop; the other decoders do not. Cancel still works, because the client terminates the worker immediately.
 - **Browsers:** only Chrome 158 has been tested.

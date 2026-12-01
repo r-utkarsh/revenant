@@ -233,14 +233,26 @@ describe('spreadsheet decode (dbf field types and code pages)', () => {
     expect(decoded.losses.join(' ')).not.toContain('0x03');
   });
 
-  it('reads driver 0x03 as CP1252, matching the platform windows-1252 decoder', async () => {
-    const reference = new TextDecoder('windows-1252');
+  it('reads driver 0x03 as CP1252, matching the WHATWG windows-1252 index', async () => {
+    // WHATWG Encoding, index-windows-1252, pointers 0..31 (bytes 0x80..0x9F); 0xA0..0xFF equal Latin-1.
+    // A fixed table, not the platform decoder: Node 20's TextDecoder('windows-1252') decodes 0x80..0x9F as
+    // Latin-1 C1 controls (0x80 -> U+0080), unlike Node 22+ and every browser.
+    const WHATWG_C1 = [
+      0x20ac, 0x81, 0x201a, 0x192, 0x201e, 0x2026, 0x2020, 0x2021, 0x2c6, 0x2030, 0x160, 0x2039, 0x152, 0x8d, 0x17d, 0x8f,
+      0x90, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014, 0x2dc, 0x2122, 0x161, 0x203a, 0x153, 0x9d, 0x17e, 0x178,
+    ];
+    const expected = (byte: number): string => String.fromCodePoint(byte < 0xa0 ? WHATWG_C1[byte - 0x80]! : byte);
+    const platform = new TextDecoder('windows-1252');
+    if (platform.decode(new Uint8Array([0x80])) === '€') {
+      // A conformant platform decoder must agree with the table (checks the table itself).
+      for (let b = 0x80; b <= 0xff; b += 1) expect(platform.decode(new Uint8Array([b]))).toBe(expected(b));
+    }
     const undefinedBytes = new Set([0x81, 0x8d, 0x8f, 0x90, 0x9d]);
     const high = Array.from({ length: 128 }, (_, i) => 0x80 + i).filter((b) => !undefinedBytes.has(b) && b !== 0xa0 && b !== 0xad);
     const fields = high.map((_, i) => ({ name: `F${i}`, type: 'C', length: 1 }));
     const decoded = await decodeDbf(makeDbf(0x03, fields, [high.map((b) => [b])]), makeCtx('cp1252.dbf'));
     for (const [i, byte] of high.entries()) {
-      expect(cellOf(decoded.payload.cells, 2, i + 1)?.value, `byte 0x${byte.toString(16)}`).toBe(reference.decode(new Uint8Array([byte])));
+      expect(cellOf(decoded.payload.cells, 2, i + 1)?.value, `byte 0x${byte.toString(16)}`).toBe(expected(byte));
     }
     expect(decoded.losses).toEqual([]);
     expect(decoded.facts.codePage).toBe('CP1252');

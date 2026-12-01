@@ -30,6 +30,10 @@ export interface TrackerModule {
   durationSeconds: number;
   samples: TrackerSample[];
   wav: Uint8Array;
+  /** Order list as played (first orderCount entries): pattern index per song position. */
+  orders: number[];
+  /** Pattern cells as stored in the file, 4 bytes per cell, row-major: pattern, row (64), channel. */
+  patternData: Uint8Array;
 }
 
 const TAG_OFFSET = 1080;
@@ -105,6 +109,7 @@ export function parseMod(bytes: Uint8Array): {
   orders: number[];
   samples: SampleInfo[];
   patterns: NoteCell[][][];
+  patternData: Uint8Array;
 } {
   if (bytes.length < 1084) {
     throw new RevenantError('CORRUPT', 'MOD file too small');
@@ -180,7 +185,9 @@ export function parseMod(bytes: Uint8Array): {
     sampleOffset += sample.length;
   }
 
-  return { title, channels, songLength, orders, samples, patterns };
+  // A copy of the pattern bytes for the static pattern view (at most 128 x 64 x 8 x 4 = 256 KiB).
+  const patternData = bytes.slice(patternStart, patternStart + patternBytes);
+  return { title, channels, songLength, orders, samples, patterns, patternData };
 }
 
 interface ChannelState {
@@ -451,6 +458,8 @@ export async function decodeMod(bytes: Uint8Array, ctx: DecodeContext): Promise<
       durationSeconds,
       samples: sampleMeta,
       wav,
+      orders: mod.orders.slice(0, mod.songLength),
+      patternData: mod.patternData,
     },
     facts: {
       title: mod.title || '(untitled)',

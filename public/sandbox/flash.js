@@ -8,6 +8,7 @@
 //      by the sandbox (no allow-top-navigation, no allow-popups).
 //   3. Tell the parent we are ready; accept SWF bytes only from the parent window and app origin.
 //   4. Report "playing" only after Ruffle has parsed the movie without panicking; otherwise "error".
+//   5. Answer the app's heartbeat pings, so the app can tell when a movie script has frozen the player.
 //      If the player itself cannot start, report "unavailable".
 // File-derived data never becomes HTML here: bytes go straight to Ruffle and status text is fixed.
 (() => {
@@ -113,7 +114,14 @@
   window.addEventListener('message', async (event) => {
     if (event.source !== window.parent || event.origin !== APP_ORIGIN) return;
     const data = event.data;
-    if (!data || typeof data !== 'object' || data.channel !== CHANNEL || data.type !== 'load') return;
+    if (!data || typeof data !== 'object' || data.channel !== CHANNEL) return;
+    // Heartbeat: the app pings once a second. A movie script that runs too long blocks this thread,
+    // so the pongs stop until Ruffle ends the script; the app shows that as a frozen movie.
+    if (data.type === 'ping') {
+      if (Number.isInteger(data.n) && data.n >= 0 && data.n <= 1e9) tell('pong', { n: data.n });
+      return;
+    }
+    if (data.type !== 'load') return;
     if (!(data.bytes instanceof ArrayBuffer) || data.bytes.byteLength < 8 || data.bytes.byteLength > MAX_BYTES) {
       tell('status', { status: 'error' });
       return;

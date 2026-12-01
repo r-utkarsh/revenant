@@ -1,6 +1,6 @@
 /**
  * @file        src/handlers/tracker/View.tsx
- * @purpose     Tracker View: metadata, sample-name scroller, static pattern summary and WAV playback
+ * @purpose     Tracker View: metadata, sample-name scroller, static pattern view (per song position) and WAV playback
  *              via Web Audio (user-initiated). Shows the greeting/sample names as a scroller.
  * @layer       handler (React for DOM view only; decode stays pure)
  * @keyFunctions
@@ -14,6 +14,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Decoded, FormatInfo } from '../../core/types.ts';
 import type { TrackerModule } from './decode.ts';
+import { patternRows } from './patterns.ts';
 
 function PlayIcon(): React.ReactElement {
   return (
@@ -191,7 +192,81 @@ export function TrackerView({ decoded }: TrackerViewProps): React.ReactElement {
           </div>
         ))}
       </div>
+
+      <PatternView mod={mod} />
     </div>
+  );
+}
+
+/**
+ * Static pattern dump: pick a song position, see that pattern's 64 rows. It does not follow playback
+ * (that needs row timing from the renderer); the label says so.
+ */
+function PatternView({ mod }: { mod: TrackerModule }): React.ReactElement {
+  const [position, setPosition] = useState(0);
+  const orders = mod.orders.length > 0 ? mod.orders : [0];
+  const patternIndex = orders[Math.min(position, orders.length - 1)] ?? 0;
+  const rows = useMemo(() => patternRows(mod, patternIndex), [mod, patternIndex]);
+
+  return (
+    <section aria-label="Patterns" className="flex flex-col gap-2.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="lbl">Pattern view · static</h3>
+        <span className="text-xs text-muted">Does not follow playback. Pick a song position.</span>
+      </div>
+      <div role="group" aria-label="Song position" className="flex flex-wrap gap-1.5">
+        {orders.map((pattern, index) => (
+          <button
+            key={index}
+            type="button"
+            className="toggle min-w-[44px] px-2"
+            aria-pressed={index === position}
+            aria-label={`Position ${index}, pattern ${pattern}`}
+            onClick={() => setPosition(index)}
+          >
+            {String(index).padStart(2, '0')}:{String(pattern).padStart(2, '0')}
+          </button>
+        ))}
+      </div>
+      {rows.length === 0 ? (
+        <p className="text-[13px] text-ash">Pattern {patternIndex} is not in the file.</p>
+      ) : (
+        <div
+          tabIndex={0}
+          aria-label={`Pattern ${patternIndex}, 64 rows by ${mod.channels} channels`}
+          className="term max-h-[360px] overflow-auto border border-grave bg-black px-3 py-2 text-[18px] leading-[1.15] text-spectral-soft"
+        >
+          <table className="border-collapse">
+            <thead>
+              <tr className="text-muted">
+                <th scope="col" className="pr-3 text-right font-normal">
+                  Row
+                </th>
+                {Array.from({ length: mod.channels }, (_, ch) => (
+                  <th key={ch} scope="col" className="px-2 text-left font-normal">
+                    Ch {ch + 1}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((cells, row) => (
+                <tr key={row} className={row % 16 === 0 ? 'text-bone' : undefined}>
+                  <th scope="row" className="pr-3 text-right font-normal text-muted">
+                    {String(row).padStart(2, '0')}
+                  </th>
+                  {cells.map((cell, ch) => (
+                    <td key={ch} className="whitespace-pre px-2">
+                      {cell}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }
 

@@ -59,4 +59,21 @@ describe('ToeTag', () => {
     // The viewer's stamp never changes, so it is not announced as a live status.
     expect(container.querySelector('[role="status"]')).toBeNull();
   });
+
+  it('shows SAUCE credits on the mini tag as plain text (an HTML payload creates no elements)', async () => {
+    await render(
+      <MiniTag
+        filename="x.ans"
+        credits={[
+          { label: 'Title', value: '<img src=x onerror=alert(1)>' },
+          { label: 'Author', value: 'Ada' },
+        ]}
+      />,
+    );
+    const dl = container.querySelector('dl[aria-label="Credits in the file"]');
+    expect(dl?.textContent).toBe('Title<img src=x onerror=alert(1)>AuthorAda');
+    expect(container.querySelector('img')).toBeNull();
+    act(() => root?.render(<MiniTag filename="x.bin" />));
+    expect(container.querySelector('dl')).toBeNull();
+  });
 });

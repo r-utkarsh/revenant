@@ -88,9 +88,11 @@ export interface MiniTagProps {
   sizeBytes?: number;
   sha256?: string;
   status?: StampStatus;
+  /** Credits written into the file (ANSI SAUCE title, author, group), already sanitised by the handler. */
+  credits?: ToeTagRow[];
 }
 
-export function MiniTag({ filename, sizeBytes, sha256, status = 'REVENANT' }: MiniTagProps): React.ReactElement {
+export function MiniTag({ filename, sizeBytes, sha256, status = 'REVENANT', credits = [] }: MiniTagProps): React.ReactElement {
   return (
     <div className="mini-tag flex items-center justify-between gap-3 px-4 py-3.5">
       <div className="min-w-0">
@@ -99,6 +101,16 @@ export function MiniTag({ filename, sizeBytes, sha256, status = 'REVENANT' }: Mi
           {sizeBytes !== undefined ? formatBytes(sizeBytes) : 'size unknown'}
           {sha256 ? ` · ${sha256.slice(0, 8)}…` : ''}
         </span>
+        {credits.length > 0 ? (
+          <dl aria-label="Credits in the file" className="mt-2 grid grid-cols-[auto_1fr] gap-x-2.5 text-xs">
+            {credits.map((row) => (
+              <React.Fragment key={row.label}>
+                <dt className="uppercase tracking-[0.08em] text-tag-ink">{row.label}</dt>
+                <dd className="break-words font-semibold">{row.value}</dd>
+              </React.Fragment>
+            ))}
+          </dl>
+        ) : null}
       </div>
       {/* Static in the viewer, so it is not a live region. */}
       <Stamp status={status} small />

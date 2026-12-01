@@ -5,7 +5,7 @@
  * @spec        handler-flash spec (REQ-FL-4), blueprint §8.1
  */
 
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
 import { FLASH_MESSAGES, FlashView, SANDBOX_CHANNEL, SANDBOX_URL, parseSandboxMessage } from './View.tsx';
@@ -185,8 +185,57 @@ describe('FlashView states', () => {
     expect(container.querySelector('[role=alert]')?.textContent).toBe(FLASH_MESSAGES.error);
     expect(FLASH_MESSAGES.error).not.toBe(FLASH_MESSAGES.unavailable);
   });
-});
 
+  async function playing(): Promise<HTMLIFrameElement> {
+    await mount(DECODED);
+    const frame = await clickPlay();
+    await act(async () => fromFrame(frame, { channel: SANDBOX_CHANNEL, type: 'ready' }));
+    return frame;
+  }
+  const tick = (ms: number): Promise<void> =>
+    act(async () => {
+      vi.advanceTimersByTime(ms);
+    });
+  const alertText = (): string | null => container.querySelector('[role=alert]')?.textContent ?? null;
+
+  it('stuck script: says the movie froze when pongs stop, then that Ruffle stopped the script', async () => {
+    vi.useFakeTimers();
+    try {
+      const frame = await playing();
+      await act(async () => fromFrame(frame, { channel: SANDBOX_CHANNEL, type: 'status', status: 'playing' }));
+      // A healthy player answers each ping: no message.
+      for (let i = 1; i <= 3; i += 1) {
+        await tick(1000);
+        await act(async () => fromFrame(frame, { channel: SANDBOX_CHANNEL, type: 'pong', n: i }));
+      }
+      expect(alertText()).toBeNull();
+      await tick(3000);
+      expect(alertText()).toBe(FLASH_MESSAGES.frozen);
+      // A pong from another origin does not count.
+      await act(async () => fromFrame(frame, { channel: SANDBOX_CHANNEL, type: 'pong', n: 9 }, 'https://evil.example'));
+      expect(alertText()).toBe(FLASH_MESSAGES.frozen);
+      await act(async () => fromFrame(frame, { channel: SANDBOX_CHANNEL, type: 'pong', n: 10 }));
+      expect(alertText()).toBe(FLASH_MESSAGES.stopped);
+      expect(container.querySelector('[role=status]')?.textContent).toBe(FLASH_MESSAGES.playing);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stuck script before "playing": the freeze is shown while the player is still loading', async () => {
+    vi.useFakeTimers();
+    try {
+      const frame = await playing();
+      await tick(3000);
+      expect(alertText()).toBe(FLASH_MESSAGES.frozen);
+      await act(async () => fromFrame(frame, { channel: SANDBOX_CHANNEL, type: 'pong', n: 3 }));
+      await act(async () => fromFrame(frame, { channel: SANDBOX_CHANNEL, type: 'status', status: 'playing' }));
+      expect(alertText()).toBe(FLASH_MESSAGES.stopped);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
 describe('parseSandboxMessage', () => {
   it('accepts only the exact ready and status shapes', () => {
     expect(parseSandboxMessage({ channel: SANDBOX_CHANNEL, type: 'ready' })).toEqual({ type: 'ready' });
@@ -199,5 +248,10 @@ describe('parseSandboxMessage', () => {
     expect(parseSandboxMessage({ channel: 'other', type: 'ready' })).toBeNull();
     expect(parseSandboxMessage('ready')).toBeNull();
     expect(parseSandboxMessage(null)).toBeNull();
+    expect(parseSandboxMessage({ channel: SANDBOX_CHANNEL, type: 'pong', n: 3 })).toEqual({ type: 'pong', n: 3 });
+    expect(parseSandboxMessage({ channel: SANDBOX_CHANNEL, type: 'pong', n: -1 })).toBeNull();
+    expect(parseSandboxMessage({ channel: SANDBOX_CHANNEL, type: 'pong', n: 1.5 })).toBeNull();
+    expect(parseSandboxMessage({ channel: SANDBOX_CHANNEL, type: 'pong', n: '1' })).toBeNull();
+    expect(parseSandboxMessage({ channel: SANDBOX_CHANNEL, type: 'pong', n: 1, x: 2 })).toBeNull();
   });
 });

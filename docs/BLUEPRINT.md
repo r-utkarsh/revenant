@@ -610,6 +610,26 @@ Hard stops relative to the deadline (2:00 PM PT on 4 Dec 2026): feature freeze a
 
 Cut order if behind: stretch tier, tombstone PNG, multi-file queue, WAV export, images (keep PCX only). Never cut: identify engine, Flash, spreadsheet, tracker, ANSI, preservation report, MCP, hooks, steering, specs.
 
+### 12.1 Build status at feature freeze (2026-12-02)
+
+Checked against the exit criteria above and sections 2 and 8. Items listed here as not built were called "optional" in earlier notes; the blueprint lists them as acceptance criteria, so they are recorded as not built, not as optional.
+
+| Package | Criterion | Status |
+| --- | --- | --- |
+| C4 ANSI | SAUCE title, author and group on the toe tag | Built: viewer toe tag, from the decoded facts (e2e checks bbs-art.ans) |
+| C4 ANSI | Baud-rate playback slider (default 14.4k) | **Not built** |
+| C2 Spreadsheet | CSV and JSON export | Built |
+| C2 Spreadsheet | XLSX export | **Not built** (needs SheetJS 0.20.3+ from the cdn.sheetjs.com tarball, hash and NOTICE entry) |
+| C2b | Lotus 1-2-3 WK1 | **Not built** (deferred format) |
+| C3 Tracker | Sample names, play/pause, WAV export | Built (MOD only) |
+| C3 Tracker | Pattern view | Built as the static pattern dump (section 8.3 fallback): pick a song position, see its 64 rows |
+| C3 Tracker | Pattern grid following the playing row; seek; channel meters | **Not built** (needs row timing from the render and an AnalyserNode) |
+| C3 Tracker | XM, S3M, IT | **Not built** (needs the libopenmpt wrapper, vendored hash, NOTICE entry) |
+| C1 Flash | Fallback message when a movie fails | Built, plus a message when a movie script freezes the player and when Ruffle stops it |
+| Should | Era timeline bar | Built (Autopsy lifespan bar) |
+| Should | Multi-file queue; shareable tombstone PNG | **Not built** (both on the cut list) |
+| Stretch | Forensic view; WordStar; IFF ILBM | **Not built** |
+
 ## 13. Agent execution protocol (how to go fast)
 
 1. Create the repo with LICENSE and .kiro/ in the very first commit, so history shows it was built during the submission period. Do not import old code.
