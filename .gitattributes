@@ -6,6 +6,8 @@
 *.mod binary
 *.ans binary
 *.dbf binary
+# SYLK is text, but the generator writes CRLF on purpose and MANIFEST.json pins those exact bytes.
+*.slk binary
 
 # Vendored third-party files are pinned by SHA-256 in vendor.lock: never convert their line endings.
 public/ruffle/** -text
