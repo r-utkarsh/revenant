@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "baseline": null,
+  "comparison": null,
+  "findings": {
+    "COMP-2c81c73ec20d": {
+      "status": "open"
+    },
+    "COMP-985d3404c548": {
+      "status": "open"
+    },
+    "COMP-0c8715e3efc6": {
+      "status": "open"
+    },
+    "COMP-29c42b569442": {
+      "status": "open"
+    },
+    "COMP-9cb73ad30741": {
+      "status": "open"
+    },
+    "COMP-f0ae80ccca09": {
+      "status": "open"
+    },
+    "COMP-0f1d04c68efc": {
+      "status": "open"
+    },
+    "COMP-de123b928140": {
+      "status": "open"
+    },
+    "COMP-400a0c6e3380": {
+      "status": "open"
+    },
+    "COMP-623a1e1068b2": {
+      "status": "open"
+    },
+    "COMP-1b0176a01c88": {
+      "status": "open"
+    },
+    "COMP-d3b09b51da18": {
+      "status": "open"
+    },
+    "COMP-92df12ea1ffc": {
+      "status": "open"
+    },
+    "COMP-9edabf97fa91": {
+      "status": "open"
+    },
+    "COMP-19f43b0bd2f9": {
+      "status": "open"
+    },
+    "COMP-10593607e5df": {
+      "status": "open"
+    },
+    "COMP-eb9ce167f366": {
+      "status": "open"
+    },
+    "COMP-4842f0a83890": {
+      "status": "open"
+    },
+    "COMP-d4bf869a64b3": {
+      "status": "open"
+    },
+    "COMP-8c8910c543b1": {
+      "status": "open"
+    },
+    "COMP-399477bfce1b": {
+      "status": "open"
+    },
+    "COMP-f9840c9f8303": {
+      "status": "open"
+    },
+    "COMP-47b26832dff9": {
+      "status": "open"
+    },
+    "COMP-e8376391094d": {
+      "status": "open"
+    },
+    "COMP-47c10414341b": {
+      "status": "open"
+    },
+    "COMP-c3e67541653a": {
+      "status": "open"
+    },
+    "COMP-31d957e101fa": {
+      "status": "open"
+    },
+    "COMP-fdbd21922921": {
+      "status": "open"
+    },
+    "COMP-51d213b6be5a": {
+      "status": "open"
+    },
+    "COUP-813245a01161": {
+      "status": "open"
+    },
+    "COUP-7ba4c6f2e0cc": {
+      "status": "open"
+    },
+    "COUP-5a8cbd5368ab": {
+      "status": "open"
+    },
+    "COUP-77eef1872265": {
+      "status": "open"
+    }
+  }
+}

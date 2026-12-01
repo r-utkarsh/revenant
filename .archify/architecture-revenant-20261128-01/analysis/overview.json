@@ -1,0 +1,880 @@
+{
+  "verdict": "attention",
+  "counts": {
+    "findings": 33,
+    "error": 1,
+    "warning": 12,
+    "info": 20,
+    "accepted": 0,
+    "acceptedErrors": 0,
+    "offDiagram": null
+  },
+  "review": null,
+  "groups": [
+    {
+      "code": "coupling/cycle",
+      "severity": "error",
+      "count": 1,
+      "ids": [
+        "COUP-7ba4c6f2e0cc"
+      ]
+    },
+    {
+      "code": "complexity/function",
+      "severity": "warning",
+      "count": 29,
+      "ids": [
+        "COMP-2c81c73ec20d",
+        "COMP-d4bf869a64b3",
+        "COMP-1b0176a01c88",
+        "COMP-29c42b569442",
+        "COMP-0f1d04c68efc",
+        "COMP-f0ae80ccca09",
+        "COMP-31d957e101fa",
+        "COMP-623a1e1068b2",
+        "COMP-47c10414341b",
+        "COMP-c3e67541653a",
+        "COMP-10593607e5df",
+        "COMP-9edabf97fa91",
+        "COMP-47b26832dff9",
+        "COMP-51d213b6be5a",
+        "COMP-fdbd21922921",
+        "COMP-19f43b0bd2f9",
+        "COMP-92df12ea1ffc",
+        "COMP-de123b928140",
+        "COMP-f9840c9f8303",
+        "COMP-985d3404c548",
+        "COMP-9cb73ad30741",
+        "COMP-4842f0a83890",
+        "COMP-399477bfce1b",
+        "COMP-8c8910c543b1",
+        "COMP-0c8715e3efc6",
+        "COMP-e8376391094d",
+        "COMP-eb9ce167f366",
+        "COMP-400a0c6e3380",
+        "COMP-d3b09b51da18"
+      ]
+    },
+    {
+      "code": "coupling/concentration",
+      "severity": "warning",
+      "count": 1,
+      "ids": [
+        "COUP-813245a01161"
+      ]
+    },
+    {
+      "code": "coupling/internal-leak",
+      "severity": "info",
+      "count": 2,
+      "ids": [
+        "COUP-5a8cbd5368ab",
+        "COUP-77eef1872265"
+      ]
+    }
+  ],
+  "priorities": [
+    "COUP-7ba4c6f2e0cc",
+    "COMP-2c81c73ec20d",
+    "COMP-d4bf869a64b3"
+  ],
+  "investigation": {
+    "leads": [
+      {
+        "id": "COUP-7ba4c6f2e0cc",
+        "code": "coupling/cycle",
+        "severity": "error",
+        "message": "2 modules depend on each other at package level: src/core → src/handlers → src/core. See coupling/import-cycle for whether any file actually cycles.",
+        "where": "src/core/decode.worker.ts:11",
+        "symbol": null,
+        "impact": {
+          "modules": 2,
+          "size": 0,
+          "fanIn": 5,
+          "files": 44
+        }
+      },
+      {
+        "id": "COMP-2c81c73ec20d",
+        "code": "complexity/function",
+        "severity": "warning",
+        "message": "<anonymous> in public/ruffle/ruffle.js has cyclomatic complexity 90 (3718 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+        "where": "public/ruffle/ruffle.js:1",
+        "symbol": "<anonymous>",
+        "impact": {
+          "modules": 1,
+          "size": 90,
+          "fanIn": 0,
+          "files": 1
+        }
+      },
+      {
+        "id": "COMP-d4bf869a64b3",
+        "code": "complexity/function",
+        "severity": "warning",
+        "message": "parseGrid in src/handlers/ansi/decode.ts has cyclomatic complexity 49 and nesting depth 6 (110 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+        "where": "src/handlers/ansi/decode.ts:101",
+        "symbol": "parseGrid",
+        "impact": {
+          "modules": 1,
+          "size": 49,
+          "fanIn": 2,
+          "files": 30
+        }
+      }
+    ],
+    "architecture": {
+      "modules": 14,
+      "edges": 6,
+      "hotspots": [
+        {
+          "id": "src-handlers",
+          "path": "src/handlers",
+          "files": 30,
+          "loc": 3655,
+          "fanIn": 2,
+          "fanOut": 1,
+          "instability": 0.333,
+          "entry": [
+            "src/handlers/index.ts",
+            "src/handlers/ansi/index.ts",
+            "src/handlers/flash/index.ts"
+          ],
+          "readingWeight": 9448.038
+        },
+        {
+          "id": "src-core",
+          "path": "src/core",
+          "files": 14,
+          "loc": 1023,
+          "fanIn": 3,
+          "fanOut": 1,
+          "instability": 0.25,
+          "entry": [
+            "src/core/types.ts",
+            "src/core/registry.ts",
+            "src/core/hash.ts"
+          ],
+          "readingWeight": 3069
+        },
+        {
+          "id": "src-ui",
+          "path": "src/ui",
+          "files": 10,
+          "loc": 877,
+          "fanIn": 1,
+          "fanOut": 2,
+          "instability": 0.667,
+          "entry": [
+            "src/ui/Autopsy/index.tsx",
+            "src/ui/DropZone/index.tsx",
+            "src/ui/Onboarding/index.tsx"
+          ],
+          "readingWeight": 1754
+        },
+        {
+          "id": "src",
+          "path": "src",
+          "files": 2,
+          "loc": 196,
+          "fanIn": 0,
+          "fanOut": 2,
+          "instability": 1,
+          "entry": [
+            "src/main.tsx",
+            "src/App.tsx"
+          ],
+          "readingWeight": 196
+        }
+      ],
+      "hotspotRanking": "Connected modules ordered by loc * (1 + log2(1 + fanIn)), then fanIn, fanOut and id. A bounded reading order, not inferred business importance, defect severity or refactoring advice.",
+      "strongestEdges": [
+        {
+          "from": "src-handlers",
+          "to": "src-core",
+          "weight": 37,
+          "sample": "src/handlers/ansi/View.tsx:15"
+        },
+        {
+          "from": "src-ui",
+          "to": "src-core",
+          "weight": 9,
+          "sample": "src/ui/Morgue/index.tsx:15"
+        },
+        {
+          "from": "src",
+          "to": "src-ui",
+          "weight": 7,
+          "sample": "src/App.tsx:18"
+        },
+        {
+          "from": "src",
+          "to": "src-core",
+          "weight": 3,
+          "sample": "src/App.tsx:25"
+        },
+        {
+          "from": "src-ui",
+          "to": "src-handlers",
+          "weight": 2,
+          "sample": "src/ui/flow/ViewerStage.tsx:22"
+        }
+      ],
+      "structuralSignals": [
+        {
+          "id": "COUP-813245a01161",
+          "code": "coupling/concentration",
+          "severity": "warning",
+          "message": "public/ruffle/ruffle.js is 3719 lines long (threshold 1500). A file this size is hard to review and to find things in; whether to split it depends on what it is responsible for.",
+          "where": "public/ruffle/ruffle.js",
+          "impact": {
+            "modules": 1,
+            "size": 0,
+            "fanIn": 0,
+            "files": 1
+          }
+        },
+        {
+          "id": "COUP-5a8cbd5368ab",
+          "code": "coupling/internal-leak",
+          "severity": "info",
+          "message": "src/core has no entry file: 3 modules import 8 of its 14 files directly (49 imports).",
+          "where": "src/App.tsx:25",
+          "impact": {
+            "modules": 1,
+            "size": 0,
+            "fanIn": 3,
+            "files": 14
+          }
+        },
+        {
+          "id": "COUP-77eef1872265",
+          "code": "coupling/internal-leak",
+          "severity": "info",
+          "message": "src/ui has no entry file: 1 module imports 7 of its 10 files directly (7 imports).",
+          "where": "src/App.tsx:18",
+          "impact": {
+            "modules": 1,
+            "size": 0,
+            "fanIn": 1,
+            "files": 10
+          }
+        }
+      ]
+    }
+  },
+  "findings": [
+    {
+      "id": "COUP-7ba4c6f2e0cc",
+      "code": "coupling/cycle",
+      "severity": "error",
+      "componentIds": [],
+      "moduleIds": [
+        "src-core",
+        "src-handlers"
+      ],
+      "impact": {
+        "modules": 2,
+        "size": 0,
+        "fanIn": 5,
+        "files": 44
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-2c81c73ec20d",
+      "code": "complexity/function",
+      "severity": "warning",
+      "componentIds": [],
+      "moduleIds": [
+        "public-ruffle"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 90,
+        "fanIn": 0,
+        "files": 1
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-d4bf869a64b3",
+      "code": "complexity/function",
+      "severity": "warning",
+      "componentIds": [],
+      "moduleIds": [
+        "src-handlers"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 49,
+        "fanIn": 2,
+        "files": 30
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-1b0176a01c88",
+      "code": "complexity/function",
+      "severity": "warning",
+      "componentIds": [],
+      "moduleIds": [
+        "public-ruffle"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 49,
+        "fanIn": 0,
+        "files": 1
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-29c42b569442",
+      "code": "complexity/function",
+      "severity": "warning",
+      "componentIds": [],
+      "moduleIds": [
+        "public-ruffle"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 34,
+        "fanIn": 0,
+        "files": 1
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-0f1d04c68efc",
+      "code": "complexity/function",
+      "severity": "warning",
+      "componentIds": [],
+      "moduleIds": [
+        "public-ruffle"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 33,
+        "fanIn": 0,
+        "files": 1
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-f0ae80ccca09",
+      "code": "complexity/function",
+      "severity": "warning",
+      "componentIds": [],
+      "moduleIds": [
+        "public-ruffle"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 31,
+        "fanIn": 0,
+        "files": 1
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-31d957e101fa",
+      "code": "complexity/function",
+      "severity": "warning",
+      "componentIds": [],
+      "moduleIds": [
+        "src-handlers"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 29,
+        "fanIn": 2,
+        "files": 30
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-623a1e1068b2",
+      "code": "complexity/function",
+      "severity": "warning",
+      "componentIds": [],
+      "moduleIds": [
+        "public-ruffle"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 29,
+        "fanIn": 0,
+        "files": 1
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-47c10414341b",
+      "code": "complexity/function",
+      "severity": "warning",
+      "componentIds": [],
+      "moduleIds": [
+        "src-handlers"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 28,
+        "fanIn": 2,
+        "files": 30
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-c3e67541653a",
+      "code": "complexity/function",
+      "severity": "warning",
+      "componentIds": [],
+      "moduleIds": [
+        "src-handlers"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 25,
+        "fanIn": 2,
+        "files": 30
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-10593607e5df",
+      "code": "complexity/function",
+      "severity": "warning",
+      "componentIds": [],
+      "moduleIds": [
+        "scripts-fixtures"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 25,
+        "fanIn": 0,
+        "files": 12
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COUP-813245a01161",
+      "code": "coupling/concentration",
+      "severity": "warning",
+      "componentIds": [],
+      "moduleIds": [
+        "public-ruffle"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 0,
+        "fanIn": 0,
+        "files": 1
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-9edabf97fa91",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [],
+      "moduleIds": [
+        "public-ruffle"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 24,
+        "fanIn": 0,
+        "files": 1
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-47b26832dff9",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [],
+      "moduleIds": [
+        "src-handlers"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 23,
+        "fanIn": 2,
+        "files": 30
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-51d213b6be5a",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [],
+      "moduleIds": [
+        "src-handlers"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 21,
+        "fanIn": 2,
+        "files": 30
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-fdbd21922921",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [],
+      "moduleIds": [
+        "src-handlers"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 21,
+        "fanIn": 2,
+        "files": 30
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-19f43b0bd2f9",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [],
+      "moduleIds": [
+        "public-ruffle"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 20,
+        "fanIn": 0,
+        "files": 1
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-92df12ea1ffc",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [],
+      "moduleIds": [
+        "public-ruffle"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 20,
+        "fanIn": 0,
+        "files": 1
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-de123b928140",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [],
+      "moduleIds": [
+        "public-ruffle"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 20,
+        "fanIn": 0,
+        "files": 1
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-f9840c9f8303",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [],
+      "moduleIds": [
+        "src-handlers"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 19,
+        "fanIn": 2,
+        "files": 30
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-985d3404c548",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [],
+      "moduleIds": [
+        "public-ruffle"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 18,
+        "fanIn": 0,
+        "files": 1
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-9cb73ad30741",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [],
+      "moduleIds": [
+        "public-ruffle"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 18,
+        "fanIn": 0,
+        "files": 1
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-4842f0a83890",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [],
+      "moduleIds": [
+        "src-core"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 16,
+        "fanIn": 3,
+        "files": 14
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-399477bfce1b",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [],
+      "moduleIds": [
+        "src-handlers"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 16,
+        "fanIn": 2,
+        "files": 30
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-8c8910c543b1",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [],
+      "moduleIds": [
+        "src-handlers"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 16,
+        "fanIn": 2,
+        "files": 30
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-0c8715e3efc6",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [],
+      "moduleIds": [
+        "public-ruffle"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 16,
+        "fanIn": 0,
+        "files": 1
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-e8376391094d",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [],
+      "moduleIds": [
+        "src-handlers"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 15,
+        "fanIn": 2,
+        "files": 30
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-eb9ce167f366",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [],
+      "moduleIds": [
+        "scripts-fixtures"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 15,
+        "fanIn": 0,
+        "files": 12
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-400a0c6e3380",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [],
+      "moduleIds": [
+        "public-ruffle"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 15,
+        "fanIn": 0,
+        "files": 1
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-d3b09b51da18",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [],
+      "moduleIds": [
+        "public-ruffle"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 15,
+        "fanIn": 0,
+        "files": 1
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COUP-5a8cbd5368ab",
+      "code": "coupling/internal-leak",
+      "severity": "info",
+      "componentIds": [],
+      "moduleIds": [
+        "src-core"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 0,
+        "fanIn": 3,
+        "files": 14
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COUP-77eef1872265",
+      "code": "coupling/internal-leak",
+      "severity": "info",
+      "componentIds": [],
+      "moduleIds": [
+        "src-ui"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 0,
+        "fanIn": 1,
+        "files": 10
+      },
+      "relatedIds": [],
+      "status": "open"
+    }
+  ],
+  "coverage": {
+    "language": "ts",
+    "adapter": "typescript@5.9.3",
+    "files": {
+      "analyzed": 77,
+      "excludedByRole": 52,
+      "excludedRoles": [
+        "generated",
+        "test"
+      ],
+      "excludePatterns": [
+        "**/node_modules/**",
+        "**/dist/**",
+        "**/build/**",
+        "**/target/**/*.java",
+        "**/coverage/**",
+        "**/*.d.ts",
+        "**/venv/**",
+        "**/venv-*/**",
+        "**/.venv/**",
+        "**/site-packages/**",
+        "**/__pycache__/**",
+        "**/.pytest_cache/**",
+        "**/.git/**",
+        "**/_archive/**"
+      ],
+      "parseErrors": []
+    },
+    "otherLanguages": [],
+    "unresolved": {
+      "external": 183,
+      "outside": 0,
+      "unknown": 1,
+      "opaque": 1
+    },
+    "rules": {
+      "run": [
+        "coupling/import-cycle",
+        "coupling/cycle",
+        "coupling/hub",
+        "coupling/concentration",
+        "coupling/internal-leak",
+        "complexity/function"
+      ],
+      "suppressed": []
+    },
+    "unmappedModules": [],
+    "boundaries": null,
+    "duplicates": null
+  }
+}
