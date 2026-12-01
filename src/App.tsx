@@ -14,7 +14,7 @@
  * @spec        blueprint §12 (B1 shell, B2 reanimation/gallery/onboarding), DESIGN.md
  */
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ViewerLayout, type ShellStage } from './ui/ViewerLayout/index.tsx';
 import { Morgue, MorgueDrawer } from './ui/Morgue/index.tsx';
 import { createMorgueStore, toMorgueEntry } from './ui/flow/morgue-store.ts';
@@ -73,6 +73,12 @@ export default function App({ decode = decodeInWorker, morgue, reanimateMs, exhi
   };
 
   const [stage, setStage] = useState<Stage>('onboarding');
+
+  // Each stage is a new screen. Without this, a phone keeps the scroll position of the screen before it
+  // (Begin and the Gallery buttons sit far down their pages) and the next screen opens halfway down.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [stage]);
   const [intake, setIntake] = useState<Intake | null>(null);
   const [chosen, setChosen] = useState<ChosenFormat | null>(null);
   const [dropStatus, setDropStatus] = useState<DropStatus>('idle');
