@@ -1,14 +1,15 @@
 /**
  * @file        src/ui/Reanimate/index.test.tsx
- * @purpose     Tests for the Reanimate shell component: status stamp + completion callback.
+ * @purpose     Tests for the reanimation sequence: tag facts, the DECEASED to REVENANT stamp (announced),
+ *              finishing on its own once, and no controls that could block or restart it.
  * @covers      src/ui/Reanimate/index.tsx
- * @spec        blueprint §12 (B2 reanimation, gallery, onboarding), .kiro/steering/design-system.md
+ * @spec        blueprint §12 (B2 reanimation), DESIGN.md (06 Reanimation sequence)
  */
 
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
-import { Reanimate } from './index.tsx';
+import { Reanimate, REVEAL_MS, SEQUENCE_MS } from './index.tsx';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -17,51 +18,16 @@ describe('Reanimate', () => {
   let root: Root | null = null;
 
   afterEach(() => {
-    if (root) {
-      act(() => {
-        root?.unmount();
-      });
-    }
+    if (root) act(() => root?.unmount());
     container?.remove();
-    container = document.createElement('div');
-    document.body.appendChild(container);
     root = null;
   });
 
-  it('renders the file identity and the current status', async () => {
-    container = document.createElement('div');
-    document.body.appendChild(container);
-    await act(async () => {
-      root = createRoot(container);
-      root.render(<Reanimate filename="bbs-art.ans" status="DECEASED" />);
-    });
-
-    expect(container.textContent).toContain('bbs-art.ans');
-    expect(container.textContent).toContain('DECEASED');
+  it('keeps the whole sequence, wipe included, under the 1.6 s motion budget', () => {
+    expect(SEQUENCE_MS + REVEAL_MS).toBeLessThan(1600);
   });
 
-  it('invokes onDone when the player skips the sequence', async () => {
-    container = document.createElement('div');
-    document.body.appendChild(container);
-    let done = false;
-    const onDone = (): void => {
-      done = true;
-    };
-    await act(async () => {
-      root = createRoot(container);
-      root.render(<Reanimate filename="bbs-art.ans" status="DECEASED" onDone={onDone} />);
-    });
-
-    const button = container.querySelector('button');
-    expect(button).not.toBeNull();
-    await act(async () => {
-      button?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    });
-
-    expect(done).toBe(true);
-  });
-
-  it('flips the stamp to REVENANT and finishes on its own, calling onDone once', async () => {
+  it('shows the tag facts, flips the stamp through aria-live and calls onDone once', async () => {
     vi.useFakeTimers();
     try {
       container = document.createElement('div');
@@ -69,21 +35,30 @@ describe('Reanimate', () => {
       let calls = 0;
       await act(async () => {
         root = createRoot(container);
-        root.render(<Reanimate filename="x.ans" autoAdvanceMs={1000} onDone={() => (calls += 1)} />);
+        root.render(
+          <Reanimate filename="x.ans" sizeBytes={1232} verdict="ANSI/BBS art · 90%" autoAdvanceMs={1000} onDone={() => (calls += 1)} />,
+        );
       });
-      expect(container.textContent).toContain('DECEASED');
+      expect(container.textContent).toContain('x.ans');
+      expect(container.textContent).toContain('1,232 bytes');
+      expect(container.textContent).toContain('ANSI/BBS art · 90%');
+      const stamp = container.querySelector('[role="status"]');
+      expect(stamp?.getAttribute('aria-live')).toBe('polite');
+      expect(stamp?.textContent).toBe('Deceased');
       await act(async () => {
-        vi.advanceTimersByTime(600);
+        vi.advanceTimersByTime(750);
       });
-      expect(container.textContent).toContain('REVENANT');
+      expect(container.querySelector('[role="status"]')?.textContent).toBe('Revenant');
       await act(async () => {
-        vi.advanceTimersByTime(400);
+        vi.advanceTimersByTime(250);
       });
       expect(calls).toBe(1);
       await act(async () => {
-        container.querySelector('button')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        vi.advanceTimersByTime(2000);
       });
       expect(calls).toBe(1);
+      // Nothing to press: the sequence never blocks input or waits for the user.
+      expect(container.querySelector('button')).toBeNull();
     } finally {
       vi.useRealTimers();
     }

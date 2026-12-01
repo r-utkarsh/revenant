@@ -62,7 +62,7 @@ export const swfExporter: Exporter<SwfPayload> = {
 
 export const embedExporter: Exporter<SwfPayload> = {
   id: 'swf-embed',
-  label: 'Embed HTML',
+  label: 'Embed snippet',
   mime: 'text/html',
   extension: 'html',
   async run(_decoded: Decoded<SwfPayload>): Promise<Blob> {

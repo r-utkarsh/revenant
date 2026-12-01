@@ -1,78 +1,83 @@
 /**
  * @file        src/ui/Onboarding/index.tsx
- * @purpose     Crypt shell Onboarding: three spoiler-free reanimation beats (the bits survived, drop a
- *              dead file, runs in your browser) with forward/back navigation and completion.
+ * @purpose     Crypt welcome: the promise, the three phases (identify, resurrect, preserve), the five
+ *              supported families and the Begin action.
  * @layer       ui (design tokens from CSS vars; no core imports)
  * @keyFunctions
  *   - Onboarding(props?: OnboardingProps): ReactElement
- * @invariants  Beats are display copy only; completion fires onDone once from the last beat.
+ * @invariants  Copy names only formats this build reads (no Lotus WK1 yet). Begin fires onDone once.
  * @security    No file bytes, no personal data; copy is static product text.
  * @tests       src/ui/Onboarding/index.test.tsx
- * @spec        blueprint §12 (B2 reanimation, gallery, onboarding), .kiro/steering/design-system.md
+ * @spec        blueprint §12 (B2 onboarding), DESIGN.md (01 Onboarding)
  */
 
-import React, { useState } from 'react';
-
-export interface OnboardingBeat {
-  id: string;
-  title: string;
-  body: string;
-}
+import React, { useRef } from 'react';
 
 export interface OnboardingProps {
-  steps?: OnboardingBeat[];
   onDone?: () => void;
 }
 
-const DEFAULT_BEATS: OnboardingBeat[] = [
-  { id: 'bits', title: 'The bits survived.', body: 'The software that opened your files is dead. The bits are still alive.' },
-  { id: 'drop', title: 'Drop a dead file.', body: 'Watch it walk again. Identify, resurrect and embalm dead formats, right here.' },
-  { id: 'browser', title: 'Runs in your browser.', body: 'No uploads, no servers, no accounts. The dead file never leaves your machine.' },
+const PHASES = [
+  { tag: '01 · Carbon-date', colour: 'text-phosphor', title: 'Identify', body: 'Signatures and structure, not guesses. Every verdict comes with its evidence.' },
+  { tag: '02 · Reanimate', colour: 'text-spectral', title: 'Resurrect', body: 'Decoded in a worker, shown in a viewer built for that format. No installs.' },
+  { tag: '03 · Embalm', colour: 'text-ember', title: 'Preserve', body: 'Export to modern formats plus a preservation report listing every loss.' },
 ];
 
-export function Onboarding({ steps = DEFAULT_BEATS, onDone }: OnboardingProps = {}): React.ReactElement {
-  const [index, setIndex] = useState(0);
-  const count = steps.length;
-  const safeIndex = Math.min(Math.max(index, 0), Math.max(count - 1, 0));
-  const step = steps[safeIndex] ?? steps[0];
-  const isLast = safeIndex >= count - 1;
+const FAMILIES = ['Flash .swf', 'dBASE · SYLK', 'Tracker .mod', 'ANSI / BBS art', 'PCX · TGA'];
 
-  const goNext = (): void => {
-    if (isLast) {
-      onDone?.();
-      return;
-    }
-    setIndex(safeIndex + 1);
-  };
-
-  const goBack = (): void => {
-    setIndex(Math.max(safeIndex - 1, 0));
+export function Onboarding({ onDone }: OnboardingProps = {}): React.ReactElement {
+  const done = useRef(false);
+  const begin = (): void => {
+    if (done.current) return;
+    done.current = true;
+    onDone?.();
   };
 
   return (
-    <section
+    <main
       aria-label="Onboarding"
-      className="flex w-full max-w-xl flex-col gap-6 rounded-none border border-grave bg-surface p-8 text-center"
+      className="flex flex-1 flex-col items-center justify-center gap-10 px-[18px] py-14 text-center md:px-10"
     >
-      <h2 className="font-display text-3xl text-bone">{step.title}</h2>
-      <p className="font-mono text-base text-bone">{step.body}</p>
-      <div className="flex gap-3">
-        <button
-          type="button"
-          onClick={goBack}
-          disabled={safeIndex === 0}
-          className="rounded-none border border-grave px-6 py-3 font-mono text-sm text-bone focus-visible:outline focus-visible:outline-2 focus-visible:outline-phosphor disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          Back
-        </button>
-        <button
-          type="button"
-          onClick={goNext}
-          className="rounded-none border border-phosphor px-6 py-3 font-mono text-sm text-phosphor focus-visible:outline focus-visible:outline-2 focus-visible:outline-phosphor"
-        >
-          {isLast ? 'Begin' : 'Next'}
-        </button>
+      <div className="flex max-w-[880px] flex-col items-center gap-5">
+        <p className="lbl">Resurrection engine</p>
+        <h1 className="disp text-[44px] leading-[1.02] tracking-[0.01em] md:text-[76px]">
+          Drop a dead file.
+          <br />
+          Watch it walk again.
+        </h1>
+        <p className="max-w-[660px] text-[17px] text-ash">
+          Revenant identifies files from dead software, brings them back to life in your browser, and embalms them as
+          modern formats with an honest report of what could not be recovered.
+        </p>
       </div>
-    </section>
+
+      <ol className="grid w-full max-w-[960px] grid-cols-1 gap-5 text-left md:grid-cols-3">
+        {PHASES.map((phase) => (
+          <li key={phase.title} className="panel flex flex-col gap-2 p-[22px]">
+            <span className={`lbl ${phase.colour}`}>{phase.tag}</span>
+            <h2 className="disp text-[26px]">{phase.title}</h2>
+            <p className="text-ash">{phase.body}</p>
+          </li>
+        ))}
+      </ol>
+
+      <div className="flex flex-col items-center gap-3.5">
+        <p className="lbl">Five kinds of the dead</p>
+        <ul className="flex max-w-[820px] flex-wrap justify-center gap-2">
+          {FAMILIES.map((family) => (
+            <li key={family} className="chip">
+              {family}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="flex flex-col items-center gap-3">
+        <button type="button" className="btn" onClick={begin}>
+          Begin
+        </button>
+        <p className="text-xs text-muted">No uploads. No accounts. No analytics.</p>
+      </div>
+    </main>
   );
 }

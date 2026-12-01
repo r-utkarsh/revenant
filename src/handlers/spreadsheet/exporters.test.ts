@@ -58,7 +58,7 @@ describe('spreadsheet exporters', () => {
 
   it('exposes a CSV exporter with the expected metadata', async () => {
     expect(csvExporter.id).toBe('csv');
-    expect(csvExporter.label).toBe('CSV (sheet 1)');
+    expect(csvExporter.label).toBe('CSV · sheet 1');
     expect(csvExporter.mime).toBe('text/csv');
     expect(csvExporter.extension).toBe('csv');
 

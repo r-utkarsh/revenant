@@ -2,6 +2,37 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Self-hosted fonts (security contract rule 11). Files and licences: public/fonts, NOTICE.md. */
+@font-face {
+  font-family: 'IBM Plex Mono';
+  src: url('/fonts/IBMPlexMono-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  src: url('/fonts/IBMPlexMono-SemiBold.ttf') format('truetype');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'IM Fell English';
+  src: url('/fonts/IMFellEnglish-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'VT323';
+  src: url('/fonts/VT323-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Crypt design system tokens (.kiro/steering/design-system.md, DESIGN.md). */
 :root {
   --bg: #07080a;
   --surface: #0e1116;
@@ -11,17 +42,392 @@
   --ember: #ff6a3d;
   --spectral: #8b7cff;
   --blood: #c1121f;
+  /* Text and line tones */
+  --ash: #c9c4b1;
+  --muted: #a8a391;
+  --ghost: #7c8190;
+  --track: #1a1e26;
+  /* Paper (toe tag) and its inks */
+  --tag-ink: #4a4a40;
+  --embalm: #0a6b3a;
+  /* Format accents */
+  --spectral-soft: #b3a9ff;
+  --lotus-soft: #8fd9ae;
+  --lotus-rule: #1f3a2c;
+  --checker: #14181f;
+  --lightning: #f4f1e6;
+  color-scheme: dark;
 }
 
 * {
   box-sizing: border-box;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
   background-color: var(--bg);
   color: var(--bone);
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 14px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: var(--phosphor);
+  color: var(--bg);
+}
+
+* {
+  scrollbar-color: var(--grave) var(--bg);
+}
+
+:focus-visible {
+  outline: 2px solid var(--phosphor);
+  outline-offset: 3px;
+}
+
+@layer components {
+  .disp {
+    font-family: 'IM Fell English', Georgia, serif;
+    font-weight: 400;
+  }
+  .term {
+    font-family: 'VT323', ui-monospace, monospace;
+  }
+  .lbl {
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--grave);
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border: 1px solid var(--grave);
+    font-size: 12px;
+    color: var(--bone);
+  }
+
+  /* Buttons: primary phosphor, ghost outline, and format accents. */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 24px;
+    background: var(--phosphor);
+    color: var(--bg);
+    border: 1px solid var(--phosphor);
+    font: 600 14px 'IBM Plex Mono', ui-monospace, monospace;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out;
+  }
+  .btn:hover {
+    background: var(--bone);
+    border-color: var(--bone);
+  }
+  .btn:disabled,
+  .btn[aria-disabled='true'] {
+    cursor: not-allowed;
+    background: transparent;
+    color: var(--muted);
+    border-color: var(--grave);
+    border-style: dashed;
+  }
+  .btn-sm {
+    min-height: 40px;
+    padding: 0 16px;
+    font-size: 13px;
+  }
+  .btn-ghost {
+    background: transparent;
+    color: var(--bone);
+    border-color: var(--ghost);
+  }
+  .btn-ghost:hover {
+    background: transparent;
+    border-color: var(--bone);
+  }
+  .btn-quiet {
+    background: transparent;
+    color: var(--ash);
+    border-color: transparent;
+  }
+  .btn-quiet:hover {
+    background: transparent;
+    color: var(--bone);
+    border-color: var(--ghost);
+  }
+  .btn-ember {
+    background: var(--ember);
+    border-color: var(--ember);
+    color: var(--bg);
+  }
+  .btn-spectral {
+    background: var(--spectral);
+    border-color: var(--spectral);
+    color: var(--bg);
+  }
+  .btn-danger {
+    background: transparent;
+    color: var(--ember);
+    border-color: var(--ember);
+  }
+  .btn-danger:hover {
+    background: var(--ember);
+    color: var(--bg);
+    border-color: var(--ember);
+  }
+
+  /* Toggle buttons carry their state in aria-pressed. */
+  .toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    min-width: 56px;
+    padding: 0 14px;
+    border: 1px solid var(--ghost);
+    background: transparent;
+    color: var(--bone);
+    font: 400 13px 'IBM Plex Mono', ui-monospace, monospace;
+    cursor: pointer;
+  }
+  .toggle:hover {
+    border-color: var(--bone);
+  }
+  .toggle[aria-pressed='true'] {
+    border-color: var(--phosphor);
+    color: var(--phosphor);
+  }
+  .toggle-fill[aria-pressed='true'] {
+    background: var(--phosphor);
+    color: var(--bg);
+  }
+
+  .meter {
+    height: 10px;
+    background: var(--track);
+    border: 1px solid var(--grave);
+  }
+  .meter > i {
+    display: block;
+    height: 100%;
+    background: var(--phosphor);
+  }
+
+  /* Rubber stamp: red DECEASED / UNKNOWN, green REVENANT on paper. */
+  .stamp {
+    display: inline-block;
+    border: 3px solid var(--blood);
+    color: var(--blood);
+    padding: 2px 14px;
+    font: 600 24px 'IBM Plex Mono', ui-monospace, monospace;
+    letter-spacing: 0.14em;
+    transform: rotate(-6deg);
+  }
+  .stamp-sm {
+    font-size: 16px;
+    padding: 1px 10px;
+    transform: rotate(-4deg);
+  }
+  .stamp-revenant {
+    border-color: var(--embalm);
+    color: var(--embalm);
+    background: var(--bone);
+  }
+
+  /* The paper toe tag that carries the file facts. */
+  .toe-tag {
+    position: relative;
+    background: var(--bone);
+    color: var(--bg);
+    padding: 48px 28px 26px;
+    border-radius: 8px 8px 16px 16px;
+    transform: rotate(-2deg);
+    box-shadow: 10px 14px 0 #000;
+  }
+  .toe-tag::before {
+    content: '';
+    position: absolute;
+    top: 16px;
+    left: 50%;
+    width: 20px;
+    height: 20px;
+    margin-left: -10px;
+    border-radius: 50%;
+    background: var(--bg);
+    box-shadow: 0 0 0 4px var(--muted);
+  }
+  .tag-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 8px 0;
+    border-bottom: 1px dashed rgb(7 8 10 / 0.4);
+    font-size: 13px;
+  }
+  .tag-row b {
+    font-weight: 600;
+    text-align: right;
+    word-break: break-all;
+  }
+  .mini-tag {
+    background: var(--bone);
+    color: var(--bg);
+    border-radius: 6px 6px 12px 12px;
+  }
+
+  /* Viewer side column */
+  .sec {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-top: 18px;
+    border-top: 1px solid var(--grave);
+  }
+  .kv {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    font-size: 13px;
+    padding: 4px 0;
+  }
+  .kv > :first-child {
+    color: var(--muted);
+  }
+  .kv > :last-child {
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Reanimation sequence (about 1.5 s; blueprint section 12): 1.1 s of tag, lightning and stamp, then a
+   0.4 s scanline wipe that reveals the viewer. Replaced by a fade under reduced motion. */
+@keyframes rv-swing {
+  0% {
+    transform: rotate(14deg) translate(26px, -18px);
+  }
+  30% {
+    transform: rotate(-7deg) translate(0, 0);
+  }
+  46% {
+    transform: rotate(3deg);
+  }
+  63%,
+  100% {
+    transform: rotate(-2deg);
+  }
+}
+/* Two white flashes, 80 ms on and 120 ms off, starting at 0.45 s of 1.1 s. */
+@keyframes rv-lightning {
+  0%,
+  40.8% {
+    opacity: 0;
+  }
+  40.9%,
+  48.1% {
+    opacity: 1;
+  }
+  48.2%,
+  59% {
+    opacity: 0;
+  }
+  59.1%,
+  66.3% {
+    opacity: 1;
+  }
+  66.4%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes rv-glow {
+  0%,
+  66% {
+    opacity: 0;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.6;
+  }
+}
+@keyframes rv-reveal {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes rv-scan {
+  from {
+    top: 0;
+    opacity: 1;
+  }
+  to {
+    top: 100%;
+    opacity: 0.6;
+  }
+}
+@keyframes rv-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.rv-tag {
+  animation: rv-swing 1100ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.rv-lightning {
+  animation: rv-lightning 1100ms linear both;
+}
+.rv-glow {
+  animation: rv-glow 1100ms ease-out both;
+}
+/* The viewer stage enters with a scanline wipe: a phosphor line runs down as the page uncovers. */
+.rv-reveal {
+  position: relative;
+  animation: rv-reveal 400ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.rv-reveal::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--phosphor);
+  pointer-events: none;
+  animation: rv-scan 400ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  opacity: 0;
+}
+.spin {
+  animation: spin 1200ms linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -31,5 +437,20 @@ body {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  .rv-tag,
+  .rv-lightning,
+  .rv-glow,
+  .rv-reveal,
+  .rv-reveal::after {
+    animation: none !important;
+  }
+  .rv-lightning,
+  .rv-reveal::after {
+    display: none;
+  }
+  .rv-frame,
+  .rv-reveal {
+    animation: rv-fade 150ms ease-out both !important;
   }
 }

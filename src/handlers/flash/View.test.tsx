@@ -51,16 +51,20 @@ describe('FlashView', () => {
     root = null;
   });
 
-  it('renders header facts and a reanimate button', async () => {
+  it('renders the stage size, the SWF version and a reanimate button, and no sandbox notice yet', async () => {
     container = document.createElement('div');
     document.body.appendChild(container);
+    const withStage: Decoded<SwfPayload> = {
+      ...DECODED,
+      payload: { ...DECODED.payload, frameSize: { xMin: 0, xMax: 8000, yMin: 0, yMax: 6000 } },
+    };
     await act(async () => {
       root = createRoot(container);
-      root.render(<FlashView decoded={DECODED} format={FORMAT} />);
+      root.render(<FlashView decoded={withStage} format={FORMAT} />);
     });
-    expect(container.textContent).toContain('FWS');
-    expect(container.textContent).toContain('6');
-    expect(container.querySelector('button')?.textContent).toContain('Ruffle');
+    expect(container.textContent).toContain('Stage 400 × 300 · SWF version 6');
+    expect(container.querySelector('button')?.textContent).toBe('Click to reanimate');
+    expect(container.textContent).not.toContain(FLASH_MESSAGES.playing);
   });
 });
 

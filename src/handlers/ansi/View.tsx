@@ -67,15 +67,23 @@ export function AnsiView({ decoded, format }: AnsiViewProps): React.ReactElement
 
   if (!frame) {
     return (
-      <p role="alert" className="font-mono text-sm text-ember">
-        This art is too large to draw ({cols} x {rows} cells). The TXT and SAUCE JSON exports still work.
+      <p role="alert" className="border border-ember p-4 text-[13px] text-ember">
+        This art is too large to draw ({cols} × {rows} cells). The TXT and SAUCE JSON exports still work.
       </p>
     );
   }
 
   return (
-    <div className="flex w-full flex-col gap-2">
-      <div className="overflow-auto border border-grave bg-bg">
+    <div className="flex w-full flex-col gap-4">
+      <div role="group" aria-label="Display controls" className="flex flex-wrap items-center gap-2.5">
+        <button type="button" className="toggle" aria-pressed={ice} onClick={() => setIce((on) => !on)}>
+          iCE colours · {ice ? 'on' : 'off'}
+        </button>
+        <button type="button" className="toggle" aria-pressed={crt} onClick={() => setCrt((on) => !on)}>
+          CRT filter · {crt ? 'on' : 'off'}
+        </button>
+      </div>
+      <div className="overflow-auto border border-grave bg-black p-3 md:p-6">
         <canvas
           ref={ref}
           data-format={format.id}
@@ -86,16 +94,9 @@ export function AnsiView({ decoded, format }: AnsiViewProps): React.ReactElement
           aria-label={`Decoded ANSI art, ${cols} columns by ${rows} rows`}
         />
       </div>
-      <div className="flex flex-wrap gap-4 font-mono text-xs text-grave">
-        <label className="flex items-center gap-2">
-          <input type="checkbox" checked={ice} onChange={(e) => setIce(e.target.checked)} className="accent-phosphor" />
-          iCE colours (blink becomes bright background)
-        </label>
-        <label className="flex items-center gap-2">
-          <input type="checkbox" checked={crt} onChange={(e) => setCrt(e.target.checked)} className="accent-phosphor" />
-          CRT scanlines
-        </label>
-      </div>
+      <p className="text-xs text-muted">
+        {cols} × {rows} cells, drawn with an 8×16 VGA font.{ice ? ' iCE: blink shows as a bright background.' : ''}
+      </p>
     </div>
   );
 }

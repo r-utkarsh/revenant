@@ -32,11 +32,21 @@ export interface NoteRequestBody {
   facts: Partial<Record<(typeof NOTE_FACT_KEYS)[number], string | number>>;
 }
 
+/** One line of museum-card history per format; facts only, no claims about the file itself. */
+const LORE: Record<string, string> = {
+  swf: 'Flash Player reached end-of-life on 2020-12-31. The movie survived because the format is documented; the player is the part that died.',
+  slk: 'SYLK was a plain-text swap format between spreadsheets. Readable by design, which is why it lives on.',
+  dbf: 'dBASE files carry their own field list in the header, so the table can be rebuilt without the program that wrote it.',
+  mod: 'Tracker authors used sample names as notice boards. Look at the sample names before you look at the notes.',
+  ansi: 'BBS screens were drawn at modem speed, one escape sequence at a time.',
+  pcx: 'PCX and TGA were the pixel formats of DOS-era paint programs and games. Simple run-length coding, and a palette that travelled with the picture.',
+  tga: 'PCX and TGA were the pixel formats of DOS-era paint programs and games. Raw or run-length pixels behind a small header, with an optional colour map.',
+};
+
 /** A local note that never needs the network. */
 export function staticNote(format: FormatInfo, fidelity: Fidelity): string {
-  const parts = [`${format.name}, made with ${format.software}.`];
-  if (format.era) parts.push(`In common use from about ${format.era[0]} to ${format.era[1]}.`);
-  if (format.endOfLife) parts.push(`${format.endOfLife}.`);
+  const parts = [LORE[format.id] ?? `${format.name}, made with ${format.software}.`];
+  if (!LORE[format.id] && format.endOfLife) parts.push(`${format.endOfLife}.`);
   parts.push(
     fidelity === 'full'
       ? 'Revenant recovered everything it reads from this file.'

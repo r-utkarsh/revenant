@@ -59,7 +59,7 @@ export function toCsv(decoded: Decoded<Grid>): string {
 
 export const csvExporter: Exporter<Grid> = {
   id: 'csv',
-  label: 'CSV (sheet 1)',
+  label: 'CSV · sheet 1',
   mime: 'text/csv',
   extension: 'csv',
   async run(decoded: Decoded<Grid>): Promise<Blob> {

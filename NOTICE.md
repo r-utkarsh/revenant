@@ -28,6 +28,9 @@ Fonts are self-hosted in public/fonts/. Record each font's licence here before u
 | Name | Version | Licence | Use |
 |------|---------|---------|-----|
 | font8x8 by Daniel Hepper (from IBM's public-domain VGA fonts via Marcel Sondaar) | commit `8e279d2d864e79128e96188a6b9526cfa3fbfef9`, https://github.com/dhepper/font8x8 | Public domain | 8x8 bitmap glyphs for ASCII and the CP437 upper half, embedded in `src/handlers/ansi/font8x8.ts` (source header SHA-256 values listed there). Draws the ANSI view and PNG export. Two glyphs (U+25A0, U+2219) were drawn for Revenant |
+| IBM Plex Mono (Regular, SemiBold), © 2017 IBM Corp., Reserved Font Name "Plex" | google/fonts commit `3be84ecb1cb6f259e6766badc72d86fcb28f5232`, `ofl/ibmplexmono` | SIL Open Font License 1.1 (`public/fonts/OFL-IBMPlexMono.txt`) | Body and UI text. Unmodified TTF files; SHA-256 in `vendor.lock` |
+| IM Fell English (Roman), © 2010 Igino Marini | same commit, `ofl/imfellenglish` (`IMFeENrm28P.ttf`, saved as `IMFellEnglish-Regular.ttf`) | SIL Open Font License 1.1 (`public/fonts/OFL-IMFellEnglish.txt`) | Display headings and the wordmark. Unmodified; renamed file only |
+| VT323, © 2011 The VT323 Project Authors | same commit, `ofl/vt323` | SIL Open Font License 1.1 (`public/fonts/OFL-VT323.txt`) | Terminal-style text in the spreadsheet, tracker and gallery views. Unmodified |
 
 ## Fixtures
 

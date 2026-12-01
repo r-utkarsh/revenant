@@ -23,6 +23,29 @@ function makeCtx(filename: string, signal?: AbortSignal): DecodeContext {
   return { signal: signal ?? controller.signal, progress, filename };
 }
 
+describe('ansi decode facts', () => {
+  const ctx = (filename: string): DecodeContext => ({ signal: new AbortController().signal, progress: () => {}, filename });
+
+  it('reports the character set and the SAUCE title, author and group when a SAUCE record exists', async () => {
+    const withSauce = await decodeAnsi(BBS_ART, ctx('bbs-art.ans'));
+    expect(withSauce.facts.characterSet).toBe('CP437');
+    for (const key of ['sauceTitle', 'sauceAuthor', 'sauceGroup']) {
+      expect(typeof withSauce.facts[key], key).toBe('string');
+      expect(String(withSauce.facts[key]).length, key).toBeGreaterThan(0);
+    }
+    const without = await decodeAnsi(DIALUP, ctx('dialup-menu.ans'));
+    expect(without.facts.sauceTitle).toBeUndefined();
+  });
+
+  it('strips control characters from SAUCE strings before they become facts', async () => {
+    const bytes = new Uint8Array(BBS_ART);
+    const titleAt = bytes.length - 128 + 7; // SAUCE record: "SAUCE" + "00" + 35-byte title
+    bytes[titleAt + 1] = 0x07;
+    const decoded = await decodeAnsi(bytes, ctx('bell.ans'));
+    expect(String(decoded.facts.sauceTitle)).not.toContain('\u0007');
+  });
+});
+
 describe('ansi decode', () => {
   it('resolves a clean SAUCE fixture with fidelity full and the SAUCE grid size', async () => {
     const decoded = await decodeAnsi(BBS_ART, makeCtx('bbs-art.ans'));
@@ -31,7 +54,7 @@ describe('ansi decode', () => {
     expect(decoded.losses).toEqual([]);
     expect(decoded.payload.cols).toBe(80);
     expect(decoded.payload.rows).toBe(13);
-    expect(decoded.facts).toEqual({ cols: 80, rows: 13 });
+    expect(decoded.facts).toMatchObject({ cols: 80, rows: 13, characterSet: 'CP437' });
     const lastRow = (decoded.payload.cells[12] ?? []).map((c) => c.char).join('').trim();
     expect(lastRow).toBe('Bulletin: the archive is open. All files verified by 1993 standards.');
   });

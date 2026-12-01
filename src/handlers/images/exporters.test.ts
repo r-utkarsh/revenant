@@ -106,7 +106,7 @@ describe('images PNG export', () => {
 
   it('exposes a PNG exporter with the expected metadata and blob', async () => {
     expect(pngExporter.id).toBe('png');
-    expect(pngExporter.label).toBe('PNG image');
+    expect(pngExporter.label).toBe('PNG');
     expect(pngExporter.mime).toBe('image/png');
     expect(pngExporter.extension).toBe('png');
 

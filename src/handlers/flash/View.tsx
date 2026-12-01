@@ -84,7 +84,7 @@ export function FlashView({ decoded }: FlashViewProps): React.ReactElement {
     frame.setAttribute('title', 'Sandboxed Flash player');
     frame.setAttribute('referrerpolicy', 'no-referrer');
     frame.src = SANDBOX_URL;
-    frame.className = 'block h-[360px] w-full border-0';
+    frame.className = 'block h-full w-full border-0';
 
     let sent = false;
     let settled = false;
@@ -131,45 +131,63 @@ export function FlashView({ decoded }: FlashViewProps): React.ReactElement {
   const { payload } = decoded;
   const corrupt = payload.bodyStatus === 'corrupt';
   const failed = status === 'unavailable' || status === 'error';
-  return (
-    <div className="flex w-full flex-col gap-4 font-mono text-sm text-bone">
-      <div className="grid grid-cols-2 gap-2 border border-grave p-3 md:grid-cols-4">
-        <div><span className="block text-xs text-grave">Signature</span>{payload.signature}</div>
-        <div><span className="block text-xs text-grave">Version</span>{payload.version}</div>
-        <div><span className="block text-xs text-grave">Frames</span>{payload.frameCount ?? 'unknown'}</div>
-        <div><span className="block text-xs text-grave">Frame rate</span>{payload.frameRate ?? 'unknown'}</div>
-      </div>
+  const stage = payload.frameSize
+    ? {
+        width: (payload.frameSize.xMax - payload.frameSize.xMin) / 20,
+        height: (payload.frameSize.yMax - payload.frameSize.yMin) / 20,
+      }
+    : null;
+  const aspect = stage && stage.width > 0 && stage.height > 0 ? `${stage.width} / ${stage.height}` : '4 / 3';
 
-      {corrupt ? (
-        // Corrupt body: the player is never offered, so Ruffle is never loaded for this file.
-        <div className="border border-ember bg-bg p-3">
-          <p role="alert" className="text-ember">
-            {payload.signature === 'FWS' ? FLASH_MESSAGES.corruptFws : FLASH_MESSAGES.corruptCws}
-          </p>
-        </div>
-      ) : (
-        <div className="border border-grave bg-bg p-3">
+  return (
+    <div className="flex w-full flex-col gap-4">
+      <p className="text-xs text-muted">
+        {stage ? `Stage ${stage.width} × ${stage.height}` : 'Stage size unknown'} · SWF version {payload.version}
+      </p>
+
+      {corrupt ? null : (
+        <div
+          className="relative w-full max-w-[760px] overflow-hidden border border-grave bg-surface"
+          style={{ aspectRatio: aspect, maxHeight: '70vh' }}
+        >
+          <div ref={hostRef} className="absolute inset-0" />
           {status === 'idle' || failed ? (
-            <button
-              type="button"
-              onClick={play}
-              className="rounded-none border border-phosphor px-4 py-2 text-phosphor hover:bg-phosphor hover:text-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-phosphor"
-            >
-              {failed ? 'Try the player again' : 'Click to reanimate (Ruffle)'}
-            </button>
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-bg/80 p-6 text-center">
+              <button type="button" onClick={play} className="btn btn-ember min-h-[56px] px-8 text-[15px]">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                  <path d="M3 1l12 7-12 7z" />
+                </svg>
+                {failed ? 'Try the player again' : 'Click to reanimate'}
+              </button>
+              <p className="max-w-[360px] text-xs text-ash">A click starts the movie, which also satisfies browser autoplay rules.</p>
+            </div>
           ) : null}
-          <p role="status" aria-live="polite" className="text-bone">
-            {status === 'loading' ? FLASH_MESSAGES.loading : null}
-            {status === 'playing' ? FLASH_MESSAGES.playing : null}
-          </p>
-          {failed ? (
-            <p role="alert" className="mt-2 text-ember">
-              {status === 'unavailable' ? FLASH_MESSAGES.unavailable : FLASH_MESSAGES.error}
-            </p>
-          ) : null}
-          <div ref={hostRef} className="mt-3 w-full" />
         </div>
       )}
+
+      {corrupt || failed ? (
+        // A corrupt body never offers the player, so Ruffle is never loaded for this file.
+        <div className="flex max-w-[760px] items-start gap-3 border border-ember px-4 py-3.5">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="var(--ember)" strokeWidth="2" aria-hidden="true" className="mt-0.5 flex-none">
+            <path d="M10 2l9 16H1z" />
+            <path d="M10 8v5M10 15v1" />
+          </svg>
+          <p role="alert" className="text-[13px]">
+            {corrupt
+              ? payload.signature === 'FWS'
+                ? FLASH_MESSAGES.corruptFws
+                : FLASH_MESSAGES.corruptCws
+              : status === 'unavailable'
+                ? FLASH_MESSAGES.unavailable
+                : FLASH_MESSAGES.error}
+          </p>
+        </div>
+      ) : null}
+
+      <p role="status" aria-live="polite" className="text-xs text-ash">
+        {status === 'loading' ? FLASH_MESSAGES.loading : null}
+        {status === 'playing' ? FLASH_MESSAGES.playing : null}
+      </p>
     </div>
   );
 }

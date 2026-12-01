@@ -300,11 +300,11 @@ async function dropFile(absPath) {
 /** Drops a file and walks to the viewer; returns the viewer text. */
 async function resurrect(absPath) {
   await dropFile(absPath);
-  await waitFor(() => evaluate("!!document.querySelector('[aria-label=Autopsy]')"), 10000, 'autopsy');
+  await waitFor(() => evaluate("!!document.querySelector('main[aria-label=Autopsy]')"), 10000, 'autopsy');
   // Below 0.85 confidence nothing is pre-selected (blueprint section 7): pick the top candidate, as a user would.
   if (!(await clickButton('Resurrect'))) {
-    await evaluate("document.querySelector('[aria-label=Autopsy] fieldset button')?.click()");
-    await waitFor(() => clickButton('Resurrect'), 5000, 'Resurrect button');
+    await evaluate("document.querySelector('main[aria-label=Autopsy] input[type=radio]')?.click()");
+    await waitFor(() => evaluate("(() => { const b = [...document.querySelectorAll('button')].find((x) => /^Resurrect as /.test(x.textContent.trim()) && !x.disabled); if (!b) return false; b.click(); return true; })()"), 5000, 'Resurrect as button');
   }
   await waitFor(() => evaluate("!!document.querySelector('[aria-label=\"Revenant viewer\"], [aria-label=\"Decode failed\"]')"), 15000, 'viewer');
   return textOnPage();
@@ -362,7 +362,7 @@ for (const f of fixtures) {
 /** Resurrects a SWF and starts the sandboxed player; returns the frame rect. */
 async function playSwf(absPath) {
   await resurrect(absPath);
-  await waitFor(() => clickButton('Click to reanimate (Ruffle)'), 5000, 'reanimate button');
+  await waitFor(() => clickButton('Click to reanimate'), 5000, 'reanimate button');
   const fr = await waitFor(() => frameRect(), 5000, 'sandbox iframe');
   await waitFor(() => sandboxEval("!!document.querySelector('ruffle-player')"), 15000, 'ruffle player in sandbox');
   await waitFor(async () => /The player started|could not start|could not play/.test(await textOnPage()), 25000, 'sandbox status');
@@ -382,8 +382,8 @@ async function nextDownload(from, label) {
 const sandboxPlayerState = () => sandboxEval(`(() => { const p = document.querySelector('ruffle-player');
   const sr = p && p.shadowRoot; return { player: !!p, readyState: p ? p.readyState : null,
   panic: !!(sr && sr.querySelector('#panic')), panicText: (sr && sr.querySelector('#panic') ? sr.querySelector('#panic').innerText : '').slice(0, 160) }; })()`);
-const viewerAlert = () => evaluate("document.querySelector('[aria-label=\"Revenant viewer\"] [role=alert]')?.innerText ?? ''");
-const viewerStatus = () => evaluate("document.querySelector('[aria-label=\"Revenant viewer\"] [role=status]')?.innerText ?? ''");
+const viewerAlert = () => evaluate("[...document.querySelectorAll('[aria-label=\"Revenant viewer\"] [role=alert]')].map((e) => e.innerText.trim()).filter(Boolean).join(' | ')");
+const viewerStatus = () => evaluate("[...document.querySelectorAll('[aria-label=\"Revenant viewer\"] [role=status]')].map((e) => e.innerText.trim()).filter(Boolean).join(' | ')");
 
 // 1a. Archaeologist note: nothing is sent before consent; afterwards one same-origin POST with
 // metadata only; with the service off the static note stays and the UI says the AI note is unavailable.
@@ -392,7 +392,7 @@ try {
   const pcx = resolve(root, 'fixtures/images/bones-8bit.pcx');
   const sha = (await import('node:crypto')).createHash('sha256').update(readFileSync(pcx)).digest('hex');
   await resurrect(pcx);
-  const staticShown = (await evaluate("document.querySelector('[aria-label=\"Archaeologist note\"]')?.innerText ?? ''")).includes('PCX image');
+  const staticShown = (await evaluate("document.querySelector('[aria-label=\"Archaeologist note\"]')?.innerText ?? ''")).includes('PCX and TGA');
   const disabledBeforeConsent = await evaluate("[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Ask for an AI note'))?.disabled === true");
   await evaluate("document.querySelector('[aria-label=\"Archaeologist note\"] input[type=checkbox]').click()");
   await waitFor(() => clickButton('Ask for an AI note'), 5000, 'Ask for an AI note');
@@ -408,16 +408,21 @@ try {
 
 // 1b. Morgue: resurrections are listed (metadata only, real IndexedDB) and Clear empties it.
 try {
-  const listed = await evaluate("document.querySelector('[aria-label=Morgue]')?.innerText ?? ''");
+  // The drop page lists the newest five; the header's Morgue drawer lists them all.
+  await waitFor(() => evaluate("(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.startsWith('Morgue · ')); if (!b) return false; b.click(); return true; })()"), 5000, 'Morgue button');
+  await waitFor(() => evaluate("!!document.querySelector('[role=dialog][aria-label=Morgue]')"), 5000, 'Morgue drawer');
+  const listed = await evaluate("document.querySelector('[role=dialog][aria-label=Morgue]')?.innerText ?? ''");
   const stored = await evaluate(`new Promise((res) => { const r = indexedDB.open('revenant-morgue');
     r.onsuccess = () => { const tx = r.result.transaction('entries', 'readonly'); const q = tx.objectStore('entries').getAll();
       q.onsuccess = () => res(q.result.map((e) => Object.keys(e).sort().join(','))); q.onerror = () => res(['error']); };
     r.onerror = () => res(['open-error']); })`).catch((e) => [`eval-error ${e.message}`]);
   const keysOk = stored.length > 0 && stored.every((k) => k === 'formatId,id,name,sha256,size,timestamp');
   record('morgue lists resurrections (metadata only)', listed.includes('bbs-art.ans') && keysOk, { entries: stored.length, keys: stored[0] });
-  await waitFor(() => clickButton('Clear morgue'), 5000, 'Clear morgue');
-  await waitFor(async () => (await evaluate("document.querySelector('[aria-label=Morgue]')?.innerText ?? ''")).includes('No dead files exhumed yet'), 5000, 'empty morgue');
-  record('morgue Clear empties it', true);
+  await waitFor(() => clickButton('Clear the Morgue'), 5000, 'Clear the Morgue');
+  await waitFor(async () => (await evaluate("document.querySelector('[role=dialog][aria-label=Morgue]')?.innerText ?? ''")).includes('No dead files exhumed yet'), 5000, 'empty morgue');
+  await waitFor(() => evaluate("(() => { const b = document.querySelector('[aria-label=\"Close the Morgue\"]'); if (!b) return false; b.click(); return true; })()"), 5000, 'close Morgue');
+  const pageList = await evaluate("document.querySelector('aside[aria-label=Morgue]')?.innerText ?? ''");
+  record('morgue Clear empties it', pageList.includes('No dead files exhumed yet'));
 } catch (e) { record('morgue', false, e.message); }
 
 // 2a. Intact SWFs boot Ruffle in the sandbox: a ruffle-player exists, it reached readyState Loaded,
@@ -454,7 +459,7 @@ try {
   record('corrupt SWF: Original SWF still downloads byte-for-byte', swf.state === 'completed' && !!swf.bytes && swf.bytes.equals(readFileSync(corrupt)) && swf.name === 'corrupt-cws.swf', { state: swf.state, name: swf.name, bytes: swf.bytes?.length });
 
   from = events.downloads.length;
-  await waitFor(() => clickButton('Preservation report (JSON)'), 5000, 'report button');
+  await waitFor(() => clickButton('Preservation report · JSON'), 5000, 'report button');
   const report = await nextDownload(from, 'report download');
   let reportOk = false;
   try {

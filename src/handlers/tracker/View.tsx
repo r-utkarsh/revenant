@@ -15,6 +15,23 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Decoded, FormatInfo } from '../../core/types.ts';
 import type { TrackerModule } from './decode.ts';
 
+function PlayIcon(): React.ReactElement {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+      <path d="M3 1l12 7-12 7z" />
+    </svg>
+  );
+}
+
+function PauseIcon(): React.ReactElement {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
+      <rect x="2" y="1" width="3.5" height="12" />
+      <rect x="8.5" y="1" width="3.5" height="12" />
+    </svg>
+  );
+}
+
 export interface TrackerViewProps {
   decoded: Decoded<TrackerModule>;
   format: FormatInfo;
@@ -106,46 +123,73 @@ export function TrackerView({ decoded }: TrackerViewProps): React.ReactElement {
       }
       stop();
     } else {
+      if (offsetRef.current >= mod.durationSeconds) offsetRef.current = 0;
       void play();
     }
-  }, [play, playing, stop]);
+  }, [mod.durationSeconds, play, playing, stop]);
+
+  // While playing, read the position from the audio clock four times a second.
+  useEffect(() => {
+    if (!playing) return undefined;
+    const id = setInterval(() => {
+      const ctx = ctxRef.current;
+      if (ctx) setOffset(Math.min(mod.durationSeconds, Math.max(0, ctx.currentTime - startedAtRef.current)));
+    }, 250);
+    return () => clearInterval(id);
+  }, [playing, mod.durationSeconds]);
+
+  const pct = mod.durationSeconds > 0 ? Math.min(100, Math.round((offset / mod.durationSeconds) * 100)) : 0;
 
   return (
-    <div className="flex w-full flex-col gap-4 font-mono text-sm text-bone">
-      <div className="grid grid-cols-2 gap-2 border border-grave p-3 md:grid-cols-4">
-        <div><span className="block text-xs text-grave">Title</span>{mod.title || '(untitled)'}</div>
-        <div><span className="block text-xs text-grave">Channels</span>{mod.channels}</div>
-        <div><span className="block text-xs text-grave">Patterns</span>{mod.patternCount}</div>
-        <div><span className="block text-xs text-grave">Duration</span>{formatDuration(mod.durationSeconds)}</div>
-      </div>
-
-      <div className="flex items-center gap-3">
+    <div className="flex w-full flex-col gap-4">
+      <div className="panel flex flex-wrap items-center gap-4 border-spectral px-5 py-4">
         <button
           type="button"
           onClick={toggle}
-          className="rounded-none border border-phosphor px-4 py-2 text-phosphor hover:bg-phosphor hover:text-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-phosphor"
+          className="btn btn-spectral min-w-[132px]"
           aria-label={playing ? 'Pause module' : 'Play module'}
         >
+          {playing ? <PauseIcon /> : <PlayIcon />}
           {playing ? 'Pause' : 'Play'}
         </button>
-        <span className="text-xs text-grave">
-          {formatDuration(playing ? 0 : offset)} / {formatDuration(mod.durationSeconds)}
-        </span>
+        <div className="flex min-w-0 flex-[1_1_240px] flex-col gap-1.5">
+          <div
+            className="meter h-2"
+            role="progressbar"
+            aria-label="Playback position"
+            aria-valuenow={pct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <i style={{ width: `${pct}%`, background: 'var(--spectral)' }} />
+          </div>
+          <div className="flex flex-wrap justify-between gap-x-3 text-xs text-ash">
+            <span className="whitespace-nowrap">
+              {formatDuration(offset)} / {formatDuration(mod.durationSeconds)}
+            </span>
+            <span>Audio starts only on your click</span>
+          </div>
+        </div>
       </div>
 
-      <div className="border border-grave p-3">
-        <div className="mb-2 text-xs uppercase tracking-wide text-grave">Sample names</div>
-        {sampleNames.length === 0 ? (
-          <div className="text-grave">No named samples.</div>
-        ) : (
-          <ul className="max-h-40 overflow-auto">
-            {sampleNames.map((name, i) => (
-              <li key={`${i}-${name}`} className="border-b border-grave/30 py-1 last:border-b-0">
-                {name}
-              </li>
-            ))}
-          </ul>
-        )}
+      <div className="panel overflow-x-auto py-3" aria-label="Sample names">
+        <p className="term whitespace-nowrap px-5 text-[26px] text-spectral-soft">
+          {sampleNames.length === 0 ? 'No named samples.' : `★ ${sampleNames.join(' ★ ')} ★`}
+        </p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-px border border-grave bg-grave sm:grid-cols-4">
+        {[
+          ['Title', mod.title || '(untitled)'],
+          ['Channels', String(mod.channels)],
+          ['Patterns', String(mod.patternCount)],
+          ['Duration', formatDuration(mod.durationSeconds)],
+        ].map(([label, value]) => (
+          <div key={label} className="bg-surface px-4 py-3">
+            <span className="lbl block">{label}</span>
+            <span className="[overflow-wrap:anywhere]">{value}</span>
+          </div>
+        ))}
       </div>
     </div>
   );

@@ -1,9 +1,9 @@
 /**
  * @file        src/ui/ViewerLayout/index.test.tsx
- * @purpose     Tests for the ViewerLayout shell: header with product title and tagline, children slot,
- *              footer. Isolates stage content from page chrome.
+ * @purpose     Tests for the crypt shell: wordmark, step progress, Morgue button, the privacy promise
+ *              and its in-app "What this means" explainer (including the opt-in note exception).
  * @covers      src/ui/ViewerLayout/index.tsx
- * @spec        blueprint §12 (B1 design system and shell), .kiro/steering/design-system.md
+ * @spec        blueprint §12 (B1 design system and shell), DESIGN.md
  */
 
 import { describe, it, expect, afterEach } from 'vitest';
@@ -18,63 +18,63 @@ describe('ViewerLayout', () => {
   let root: Root | null = null;
 
   afterEach(() => {
-    if (root) {
-      act(() => {
-        root?.unmount();
-      });
-    }
+    if (root) act(() => root?.unmount());
     container?.remove();
-    container = document.createElement('div');
-    document.body.appendChild(container);
     root = null;
   });
 
-  it('renders the product title and tagline', async () => {
+  const render = async (element: React.ReactElement): Promise<void> => {
     container = document.createElement('div');
     document.body.appendChild(container);
     await act(async () => {
       root = createRoot(container);
-      root.render(<ViewerLayout>stage content</ViewerLayout>);
+      root.render(element);
     });
+  };
 
-    expect(container.textContent).toContain('Revenant');
-    expect(container.textContent).toContain('Watch it walk again');
+  it('renders the wordmark and the children slot', async () => {
+    await render(
+      <ViewerLayout>
+        <section aria-label="Drop a dead file">stage content</section>
+      </ViewerLayout>,
+    );
+    expect(container.querySelector('header')?.textContent).toContain('Revenant');
+    expect(container.querySelector('[aria-label="Drop a dead file"]')?.textContent).toBe('stage content');
   });
 
-  it('renders the children slot inside the content area', async () => {
-    container = document.createElement('div');
-    document.body.appendChild(container);
-    await act(async () => {
-      root = createRoot(container);
-      root.render(
-        <ViewerLayout>
-          <section aria-label="Drop a dead file">stage content</section>
-        </ViewerLayout>,
-      );
-    });
-
-    const labelled = container.querySelector('[aria-label="Drop a dead file"]');
-    expect(labelled).not.toBeNull();
-    expect(labelled?.textContent).toContain('stage content');
+  it('marks the current step and the finished ones', async () => {
+    await render(<ViewerLayout stage="autopsy" />);
+    const steps = Array.from(container.querySelectorAll('[aria-label="Progress"] li'));
+    expect(steps.map((s) => s.textContent)).toEqual(['Welcome', 'Drop', 'Autopsy', 'Reanimate', 'Viewer']);
+    expect(steps[2]?.getAttribute('aria-current')).toBe('step');
+    expect(steps.filter((s) => s.getAttribute('aria-current') === 'step')).toHaveLength(1);
   });
 
-  it('footer states the privacy promise and explains it, including the opt-in note exception', async () => {
-    container = document.createElement('div');
-    document.body.appendChild(container);
+  it('shows the Morgue count and opens the Morgue', async () => {
+    let opened = 0;
+    await render(<ViewerLayout stage="drop" morgueCount={3} onOpenMorgue={() => (opened += 1)} />);
+    const morgue = Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Morgue · 3');
     await act(async () => {
-      root = createRoot(container);
-      root.render(<ViewerLayout>stage content</ViewerLayout>);
+      morgue?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
+    expect(opened).toBe(1);
+  });
 
-    const footer = container.querySelector('footer');
-    expect(footer?.querySelector('p')?.textContent).toBe('Files never leave the browser.');
-    const summary = footer?.querySelector('details > summary');
-    expect(summary?.textContent?.trim()).toBe('What this means');
-    const explainer = footer?.querySelector('details')?.textContent ?? '';
-    expect(explainer).toContain('never uploaded');
-    expect(explainer).toContain('/api/note');
-    expect(explainer).toContain('That metadata leaves your browser.');
+  it('explains the privacy promise in-app, including the opt-in note exception', async () => {
+    await render(<ViewerLayout />);
+    const promise = Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Files never leave the browser');
+    expect(promise?.getAttribute('aria-expanded')).toBe('false');
+    const panel = container.querySelector('[aria-label="What this means"]') as HTMLElement;
+    expect(panel.hidden).toBe(true);
+    await act(async () => {
+      promise?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(promise?.getAttribute('aria-expanded')).toBe('true');
+    expect(panel.hidden).toBe(false);
+    expect(panel.textContent).toContain('never uploaded');
+    expect(panel.textContent).toContain('/api/note');
+    expect(panel.textContent).toContain('That metadata leaves your browser.');
     // In-app explainer only: no links that navigate away.
-    expect(footer?.querySelector('a')).toBeNull();
+    expect(container.querySelector('a')).toBeNull();
   });
 });

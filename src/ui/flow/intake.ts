@@ -59,13 +59,17 @@ export function defaultChosen(result: IdentifyResult): ChosenFormat | null {
 
 /**
  * Reads the file once into memory, builds the core probe, hashes the exact bytes and
- * runs identification against the registered handlers.
+ * runs identification against the registered handlers. `onStep(n)` reports n finished steps
+ * (1 = probed, 2 = hashed, 3 = identified) for the drop zone's reading state.
  */
-export async function intakeFile(file: File): Promise<Intake> {
+export async function intakeFile(file: File, onStep?: (done: number) => void): Promise<Intake> {
   const probe = await probeFile(file);
+  onStep?.(1);
   const bytes = new Uint8Array(await file.arrayBuffer());
   const sha256 = await sha256Hex(bytes);
+  onStep?.(2);
   const result = identify(probe);
+  onStep?.(3);
 
   return {
     filename: probe.name,

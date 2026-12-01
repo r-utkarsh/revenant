@@ -60,6 +60,9 @@ export default defineConfig({
       exclude: [/\/node_modules\//, /\/src\/handlers\//],
     }),
   ],
+  // Gallery samples are self-made fixtures inlined into the bundle (src/ui/Gallery/samples.ts), so
+  // opening one makes no network request (security contract rule 17).
+  assetsInclude: ['**/*.swf', '**/*.slk', '**/*.mod', '**/*.ans', '**/*.pcx'],
   worker: {
     format: 'es',
   },

@@ -35,7 +35,7 @@ export function toMetadataJson(decoded: Decoded<TrackerModule>): string {
 
 export const wavExporter: Exporter<TrackerModule> = {
   id: 'wav',
-  label: 'WAV audio',
+  label: 'WAV',
   mime: 'audio/wav',
   extension: 'wav',
   async run(decoded: Decoded<TrackerModule>): Promise<Blob> {

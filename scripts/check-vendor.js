@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // CI guard (security contract rule 14): every file listed in vendor.lock must exist under public/
-// with exactly the recorded SHA-256, and every .js/.wasm under public/ruffle/ must be listed.
+// with exactly the recorded SHA-256, every .js/.wasm under public/ruffle/ must be listed, and so
+// must every font file under public/fonts/.
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
@@ -29,6 +30,10 @@ const listed = new Set(entries.map((e) => e.path));
 const ruffleDir = resolve(root, 'public/ruffle');
 for (const name of existsSync(ruffleDir) ? readdirSync(ruffleDir) : []) {
   if (/\.(js|wasm)$/.test(name) && !listed.has(`ruffle/${name}`)) errors.push(`ruffle/${name}: not listed in vendor.lock`);
+}
+const fontsDir = resolve(root, 'public/fonts');
+for (const name of existsSync(fontsDir) ? readdirSync(fontsDir) : []) {
+  if (/\.(ttf|otf|woff2?)$/i.test(name) && !listed.has(`fonts/${name}`)) errors.push(`fonts/${name}: not listed in vendor.lock`);
 }
 
 if (errors.length > 0) {
